@@ -6,6 +6,10 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Ajouts
+
+- ⌃Tab affiche un sélecteur d'onglets comme ⌘Tab sous macOS : miniatures des onglets du Space, du plus récemment utilisé au plus ancien. Tant que ⌃ reste enfoncé, Tab déplace la surbrillance (⇧ la fait reculer) ; relâcher ⌃ ouvre l'onglet choisi, Échap annule, un clic choisit directement. Un appui bref revient toujours à l'onglet précédent sans afficher le sélecteur.
+
 ## [0.1.2] — 2026-12-21
 
 ### Ajouts

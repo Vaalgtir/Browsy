@@ -4,6 +4,7 @@ import { IconArrowDown, IconArrowUp, IconClock, IconClose, IconGlobe, IconSearch
 import { PeekFrame } from './PeekFrame'
 import { ThemeEditor } from './ThemeEditor'
 import { SiteControls } from './SiteControls'
+import { Favicon } from './Sidebar'
 import { browsy, displayHost, useOverlayState } from './useBrowser'
 
 /** Vue posée au-dessus de la page : Command bar, recherche dans la page, contrôles du site. */
@@ -14,6 +15,7 @@ export function Overlay() {
   if (overlay.kind === 'site-controls') return <SiteControls key={overlay.partition} overlay={overlay} />
   if (overlay.kind === 'theme-editor') return <ThemeEditor spaceId={overlay.spaceId} />
   if (overlay.kind === 'peek') return <PeekFrame peek={overlay} />
+  if (overlay.kind === 'tab-switcher') return <TabSwitcher overlay={overlay} />
   return null
 }
 
@@ -158,6 +160,56 @@ function FindBar({ overlay }: { overlay: Extract<OverlayState, { kind: 'find' }>
       <button className="icon-button small" aria-label="Fermer" onClick={close}>
         <IconClose />
       </button>
+    </div>
+  )
+}
+
+// ── Sélecteur ⌃Tab ───────────────────────────────────────────────────────
+
+/**
+ * Comme ⌘Tab sous macOS : les onglets du plus récent au plus ancien, la surbrillance suit Tab
+ * tant que ⌃ reste enfoncé ; le processus principal change d'onglet au relâchement.
+ * Pas d'animation : il apparaît et disparaît au rythme des touches.
+ */
+function TabSwitcher({ overlay }: { overlay: Extract<OverlayState, { kind: 'tab-switcher' }> }) {
+  const list = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    list.current?.children[overlay.index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [overlay.index])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  return (
+    <div className="scrim tab-switcher-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="tab-switcher" role="listbox" aria-label="Onglets récents" ref={list}>
+        {overlay.tabs.map((tab, i) => (
+          <div
+            key={tab.id}
+            role="option"
+            aria-selected={i === overlay.index}
+            className={`tab-switcher-item${i === overlay.index ? ' selected' : ''}`}
+            onMouseDown={(e) => {
+              if (e.button !== 0) return
+              e.preventDefault()
+              browsy().dispatch({ type: 'tabSwitcher.select', tabId: tab.id })
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <div className="tab-switcher-thumb">
+              {tab.thumbnail ? <img src={tab.thumbnail} alt="" draggable={false} /> : <Favicon src={tab.favicon} url={tab.url} size={32} />}
+            </div>
+            <div className="tab-switcher-label">
+              <Favicon src={tab.favicon} url={tab.url} size={14} />
+              <span>{tab.title || displayHost(tab.url)}</span>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
