@@ -179,6 +179,14 @@ html[data-view='sidebar']::before,
   text-align: left;
 }
 
+.dev-url-input {
+  border: none;
+  outline: none;
+  background: var(--selected);
+  font: 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+}
+
 .dev-scheme {
   display: inline-flex;
   align-items: center;
@@ -240,6 +248,10 @@ html[data-view='sidebar']::before,
 .dev-button:active,
 .dev-url:active {
   transform: scale(0.96);
+}
+
+.dev-url-input:active {
+  transform: none;
 }
 
 /* ── Sidebar ──────────────────────────────────────────────────────────── */

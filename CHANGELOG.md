@@ -11,6 +11,7 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 - Icônes d'action plus grandes (barre du haut, sidebar, réglages) et zones de clic élargies, à l'échelle de macOS ; les favicons gardent leur taille.
 - Icônes de dossier redessinées façon Arc, avec une variante ouverte quand le dossier est déplié.
 - Police des raccourcis (Réglages › Raccourcis) un peu plus épaisse.
+- En Developer Mode, l'URL se modifie directement dans la barre au-dessus de la page, sans passer par la barre de commande (Entrée pour valider, Échap pour annuler).
 
 ### Corrections
 

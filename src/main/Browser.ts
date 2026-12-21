@@ -964,9 +964,13 @@ export class Browser {
       case 'tab.close':
         this.closeTab(action.id)
         break
-      case 'tab.navigate':
-        this.views.get(action.id)?.webContents.loadURL(this.resolve(action.input))
+      case 'tab.navigate': {
+        const wc = this.views.get(action.id)?.webContents
+        wc?.loadURL(this.resolve(action.input))
+        // Rend le clavier à la page, comme après une saisie dans la barre de commande.
+        wc?.focus()
         break
+      }
       case 'tab.back':
         this.views.get(action.id)?.webContents.navigationHistory.goBack()
         break
