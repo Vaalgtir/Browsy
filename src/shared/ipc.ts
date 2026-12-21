@@ -242,4 +242,6 @@ export interface UiApi {
   /** Ce que contient le navigateur source, sans rien importer. */
   importPreview(source: ImportSourceId): Promise<ImportResult>
   runImport(source: ImportSourceId, options: ImportOptions): Promise<ImportResult>
+  /** Demande confirmation, puis efface tout et relance Browsy. false si annulé. */
+  reset(): Promise<boolean>
 }

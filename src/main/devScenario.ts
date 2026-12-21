@@ -149,6 +149,13 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       const { BrowserWindow } = await import('electron')
       const win = BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Réglages' || w.webContents.getURL().includes('view=settings'))
       if (win) await shot(win.webContents, name)
+    } else if (name === 'reset') {
+      // Réglages > Réinitialiser : la page seulement (le bouton efface tout et relance).
+      app.openSettings('reset')
+      await delay(2500)
+      const { BrowserWindow } = await import('electron')
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=settings'))
+      if (win) await shot(win.webContents, name)
     } else if (name === 'import') {
       // Réglages > Importer : étape 1 (navigateur), puis étape 2 (données).
       app.openSettings('import')

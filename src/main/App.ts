@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, nativeImage, session, type WebContents } from 'electron'
+import { BrowserWindow, dialog, nativeImage, session, type WebContents } from 'electron'
 import type { BrowserAction, ImportOptions, ImportResult, ImportSource, ImportSourceId, OverlayAction, UiEvent } from '../shared/ipc'
 import { archiveTab, getSpace, type Id, type LinkDestination, type PersistedState, type TabLocation, type TabRecord, tabsToArchive } from '../shared/model'
 import { hasArcData, previewArcImport, readArcData } from './arcImport'
@@ -14,6 +14,7 @@ import { LittleWindow } from './LittleWindow'
 import { buildMenu } from './menu'
 import { installPermissionHandler } from './permissions'
 import { Profiles, type ProfileContext } from './profiles'
+import { resetAndRelaunch } from './reset'
 import { StateStore } from './store'
 import { discardPendingRestorations, flushRestorableState } from './windowRestoration'
 
@@ -301,6 +302,25 @@ export class App {
   runImport(source: ImportSourceId, options: ImportOptions): Promise<ImportResult> {
     if (source !== 'arc') return Promise.resolve({ ok: false, error: 'Navigateur non pris en charge.' })
     return (this.mainWindowIfAny() ?? this.newWindow()).runArcImport(options)
+  }
+
+  // ── Réinitialisation ────────────────────────────────────────────────────
+
+  /** Dernière confirmation (native, hors de portée de la page), puis effacement et relance. */
+  async confirmReset(): Promise<boolean> {
+    const parent = this.settingsWindow && !this.settingsWindow.isDestroyed() ? this.settingsWindow : undefined
+    const options: Electron.MessageBoxOptions = {
+      type: 'warning',
+      message: 'Réinitialiser Browsy ?',
+      detail: 'Spaces, onglets, historique, extensions, connexions aux sites et réglages seront effacés. Browsy redémarrera comme au premier lancement. Impossible de revenir en arrière.',
+      buttons: ['Annuler', 'Tout effacer et redémarrer'],
+      defaultId: 0,
+      cancelId: 0,
+    }
+    const { response } = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options)
+    if (response !== 1) return false
+    resetAndRelaunch()
+    return true
   }
 
   /** Actions venues de la fenêtre de réglages : appliquées via la fenêtre principale. */

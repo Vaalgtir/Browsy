@@ -4,9 +4,10 @@ import { DEFAULT_PROFILE_ID, newId, type LinkDestination, type LinkRule, type Se
 import { SEARCH_ENGINES } from '../../shared/search'
 import { IconClose, IconPlus } from './icons'
 import { ImportSection } from './ImportSection'
+import { ResetSection } from './ResetSection'
 import { browsy, useUiState } from './useBrowser'
 
-type Section = 'general' | 'profiles' | 'shortcuts' | 'links' | 'import' | 'advanced'
+type Section = 'general' | 'profiles' | 'shortcuts' | 'links' | 'import' | 'advanced' | 'reset'
 
 const SECTIONS: [Section, string][] = [
   ['general', 'Général'],
@@ -15,6 +16,7 @@ const SECTIONS: [Section, string][] = [
   ['links', 'Liens'],
   ['import', 'Importer'],
   ['advanced', 'Avancé'],
+  ['reset', 'Réinitialiser'],
 ]
 
 const isSection = (value: string | null): value is Section => SECTIONS.some(([id]) => id === value)
@@ -54,6 +56,7 @@ export function Settings() {
           {section === 'links' && <Links state={state} />}
           {section === 'import' && <ImportSection state={state} />}
           {section === 'advanced' && <Advanced state={state} />}
+          {section === 'reset' && <ResetSection />}
         </div>
       </main>
     </div>
