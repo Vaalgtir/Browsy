@@ -1,16 +1,21 @@
 # Browsy
 
-Un navigateur pour macOS inspiré d'[Arc](https://arc.net), construit sur Electron (donc sur Chromium).
+Un navigateur pour macOS organisé autour d'une sidebar verticale, construit sur Electron (donc sur Chromium).
 
 ![Browsy : la sidebar avec un Space, un onglet ouvert sur GitHub](docs/capture.png)
 
-Arc n'évolue plus. Browsy reprend ce qui le rend agréable au quotidien (sidebar verticale, Spaces, onglets épinglés, Command bar, Peek, mini-fenêtre…) dans un navigateur que l'on peut lire, modifier et compiler soi-même. Il vise d'abord un usage de développeur : extensions Chrome, DevTools, Developer Mode pour `localhost`.
+Browsy réunit ce qui rend un navigateur agréable au quotidien (sidebar verticale, Spaces, onglets épinglés, Command bar, Peek, mini-fenêtre…) dans un navigateur que l'on peut lire, modifier et compiler soi-même. Il vise d'abord un usage de développeur : extensions Chrome, DevTools, Developer Mode pour `localhost`.
 
-> **État du projet** : usage personnel, version 0.0.1. Browsy fonctionne au quotidien, mais il n'est ni signé ni notarisé, et il n'existe pas de version téléchargeable : on le compile depuis les sources. L'interface est en français.
+**Browsy est open source (licence [MIT](LICENSE)).** Tout le code est public : clone-le, change ce qui ne te plaît pas (la sidebar, un raccourci, un thème…) et compile ta propre version. Les forks, issues et pull requests sont bienvenus. Présentation et téléchargement : **[browsy.doug-apes.fr](https://browsy.doug-apes.fr)**.
+
+> **État du projet** : usage personnel, Browsy fonctionne au quotidien. Une version compilée est publiée à chaque nouvelle version ([releases](https://github.com/Vaalgtir/Browsy/releases), [changelog](CHANGELOG.md)), et l'application se met à jour toute seule. Elle n'est ni signée ni notarisée par Apple. L'interface est en français.
 
 ## Sommaire
 
 - [Installation](#installation)
+- [Changelog et versions](#changelog-et-versions)
+- [Site vitrine](#site-vitrine)
+- [Contribuer, ou faire sa version](#contribuer-ou-faire-sa-version)
 - [À quoi ça sert](#à-quoi-ça-sert)
 - [Fonctionnalités](#fonctionnalités)
 - [Raccourcis clavier](#raccourcis-clavier)
@@ -20,13 +25,27 @@ Arc n'évolue plus. Browsy reprend ce qui le rend agréable au quotidien (sideba
 
 ## Installation
 
-### Prérequis
+### Télécharger (le plus simple)
+
+Pour macOS sur Apple Silicon. Dans le Terminal :
+
+```sh
+curl -fsSL https://browsy.doug-apes.fr/install.sh | sh
+```
+
+[Le script](site/public/install.sh) télécharge la dernière [release](https://github.com/Vaalgtir/Browsy/releases/latest), vérifie son empreinte SHA-256 et installe Browsy là où il se trouve déjà, sinon dans `/Applications` (ou `~/Applications` si `/Applications` n'est pas modifiable). Téléchargée ainsi, l'application n'est pas bloquée par Gatekeeper.
+
+Tu peux aussi télécharger [le zip](https://github.com/Vaalgtir/Browsy/releases/latest/download/Browsy-mac-arm64.zip) et glisser Browsy dans Applications. L'application n'étant pas notarisée, macOS la bloque au premier lancement : **Réglages Système › Confidentialité et sécurité › Ouvrir quand même**.
+
+### Compiler depuis les sources
+
+#### Prérequis
 
 - **macOS sur Apple Silicon** (M1 ou plus récent). Le paquet est construit pour `arm64` uniquement.
 - **Node.js 22** ou plus récent, avec npm.
 - **Git**.
 
-### Compiler et installer l'application
+#### Compiler et installer l'application
 
 ```sh
 git clone https://github.com/Vaalgtir/Browsy.git
@@ -48,10 +67,14 @@ Pour seulement produire l'application sans l'installer : `npm run package`, puis
 ### Premier lancement
 
 - L'application a une signature ad hoc, sans certificat Apple. Compilée sur ta machine, elle se lance normalement. Si tu la copies sur un autre Mac, macOS la bloquera : clic droit sur l'application, puis **Ouvrir**.
-- Si Arc est installé, Browsy propose d'importer tes Spaces, onglets épinglés, favoris et règles de liens (voir [Import depuis Arc](#import-depuis-arc)). Tu peux aussi le faire plus tard : **Fichier › Importer depuis Arc…**.
+- Si un navigateur compatible est installé, Browsy propose d'importer tes Spaces, onglets épinglés, favoris et règles de liens (voir [Import depuis un autre navigateur](#import-depuis-un-autre-navigateur)). Tu peux aussi le faire plus tard, depuis le menu **Fichier**.
 - Pour en faire ton navigateur par défaut : menu **Browsy › Définir comme navigateur par défaut** (ou **Réglages › Général**). macOS demande une confirmation. Cette option ne fonctionne qu'avec l'application installée, pas en mode développement.
 
 ### Mettre à jour
+
+Browsy cherche une nouvelle version au lancement puis toutes les 6 heures (désactivable dans **Réglages › À propos**), et via le menu **Browsy › Rechercher les mises à jour…**. Une pop-up en bas à gauche de la fenêtre affiche les nouveautés, changements cassants en tête, avec **Fermer** ou **Télécharger et mettre à jour**. La nouvelle version est vérifiée (SHA-256), remplace l'application **à son emplacement actuel** (`/Applications`, `~/Applications`…), puis Browsy redémarre. Si le dossier n'est pas modifiable, macOS demande le mot de passe administrateur.
+
+Depuis les sources :
 
 ```sh
 git pull
@@ -89,8 +112,6 @@ Browsy est un navigateur complet : il affiche les sites comme Google Chrome (mê
 - les onglets **épinglés** restent ; les onglets **du jour** s'archivent seuls au bout d'un délai, pour ne pas s'accumuler ;
 - tout se pilote au clavier depuis la **Command bar** (⌘T).
 
-Si tu viens d'Arc, tu retrouveras les mêmes gestes et les mêmes raccourcis, et l'import récupère ton organisation.
-
 ## Fonctionnalités
 
 ### Sidebar et Spaces
@@ -109,7 +130,7 @@ Si tu viens d'Arc, tu retrouveras les mêmes gestes et les mêmes raccourcis, et
 - **Split View** (⌃⇧=) : deux à quatre onglets côte à côte, une seule ligne dans la sidebar, proportions ajustables.
 - **Peek** : depuis un onglet épinglé ou un favori, un lien vers un autre site s'ouvre dans un panneau par-dessus la page, sans quitter l'onglet.
 - **Mini-fenêtre** (⌥⌘N) : petite fenêtre pour un lien rapide ; ⌘O la transforme en onglet sans recharger la page.
-- **Air Traffic Control** : règles qui décident où s'ouvrent les liens venus d'autres applications (un Space donné, le dernier Space utilisé ou une mini-fenêtre), selon le domaine ou un texte contenu dans l'adresse. Réglages › Liens.
+- **Routage des liens** : règles qui décident où s'ouvrent les liens venus d'autres applications (un Space donné, le dernier Space utilisé ou une mini-fenêtre), selon le domaine ou un texte contenu dans l'adresse. Réglages › Liens.
 - **Contrôles du site** (icône dans la barre d'adresse) : sécurité de la connexion, copie du lien (y compris en Markdown), zoom, permissions accordées au site.
 - **Picture-in-Picture automatique** : une vidéo en lecture passe en fenêtre flottante quand on change d'onglet (désactivable).
 - **Historique** (⌘Y), **téléchargements** (⌥⌘L), recherche dans la page (⌘F), réouverture du dernier onglet fermé (⇧⌘T), impression.
@@ -134,16 +155,16 @@ Si tu viens d'Arc, tu retrouveras les mêmes gestes et les mêmes raccourcis, et
 - **Raccourcis personnalisables** : toutes les commandes des menus peuvent être réassignées, avec détection des conflits.
 - **Thème par Space** : éditeur de couleurs, grain et apparence (Spaces › Thème et icône du Space…).
 
-### Import depuis Arc
+### Import depuis un autre navigateur
 
-Browsy lit (sans jamais les modifier) les fichiers d'Arc dans `~/Library/Application Support/Arc/` et importe :
+Browsy lit (sans jamais les modifier) les données du navigateur source, dans `~/Library/Application Support/Arc/`, et importe :
 
 - les Spaces, avec leurs thèmes et icônes ;
 - les onglets épinglés, dossiers et Split Views ;
 - les favoris ;
 - les extensions épinglées ;
 - les sites en Developer Mode ;
-- les règles d'Air Traffic Control.
+- les règles de routage des liens.
 
 L'import s'ajoute à l'état existant, il n'efface rien. Les extensions elles-mêmes ne sont pas copiées : réinstalle-les depuis le Chrome Web Store.
 
@@ -182,11 +203,29 @@ Les principaux raccourcis par défaut, tous modifiables dans Réglages › Racco
 
 - **Pas de DRM Widevine** : Netflix, Spotify web, Disney+ et les autres services de streaming protégés ne lisent pas leurs vidéos. Electron n'inclut pas Widevine.
 - **macOS Apple Silicon uniquement** pour l'instant, et application non notarisée.
-- **Pas de mise à jour automatique** : il faut recompiler (voir [Mettre à jour](#mettre-à-jour)).
 - **Pas de synchronisation** entre appareils.
 - **Passkeys et Touch ID** non vérifiés : WebAuthn peut ne pas proposer l'authentificateur de la plateforme.
 - **Extensions Manifest V2** (ancien format) : elles se chargent, mais Chromium les abandonne progressivement.
 - La liste des points validés et de ceux qui restent à tester est tenue dans [PHASE0.md](PHASE0.md).
+
+## Changelog et versions
+
+Les évolutions sont consignées dans [CHANGELOG.md](CHANGELOG.md) (format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)), affiché aussi dans **Réglages › À propos** et sur le site. La rubrique **⚠️ Changements cassants** liste ce qui demande une action ou modifie un comportement existant (format des données, réglage retiré, raccourci par défaut changé) ; l'application la montre avant chaque mise à jour.
+
+Publier une version :
+
+1. ajouter chaque changement visible sous `## [Non publié]` au fil de l'eau ;
+2. renommer cette section en `## [x.y.z] — AAAA-MM-JJ` et rouvrir un `## [Non publié]` vide au-dessus ;
+3. `npm version x.y.z --no-git-tag-version` ;
+4. fusionner sur `main` : la CI ([.github/workflows/ci-deploy.yml](.github/workflows/ci-deploy.yml)) compile Browsy sur macOS, publie la release `vx.y.z` (zip, empreinte, changelog), puis redéploie le site. Elle échoue si la version n'a pas sa section dans le changelog.
+
+## Site vitrine
+
+Le site [browsy.doug-apes.fr](https://browsy.doug-apes.fr) est dans [site/](site/) (Vite, React, Tailwind). Pour le lancer en local, double-clic sur [start-site.command](start-site.command) (ou `docker compose up -d --build`), puis http://localhost:8095. Déploiement : [deploy/README.md](deploy/README.md).
+
+## Contribuer, ou faire sa version
+
+Browsy est sous licence MIT : forke-le et fais-en ce que tu veux. Pour proposer un changement au dépôt, ouvre une issue ou une pull request ; ajoute une ligne au changelog si le changement est visible. Les sections [Développement](#développement) et [Architecture](#architecture) ci-dessous expliquent comment le code est organisé.
 
 ## Développement
 
@@ -210,7 +249,7 @@ L'interface se recharge à chaud à chaque modification de `src/renderer/`. Les 
 | Commande | Rôle |
 |---|---|
 | `npm run dev` | Lance Browsy en mode développement |
-| `npm run dev:arc` | Idem, en chargeant en lecture seule les extensions installées dans Arc |
+| `npm run dev:arc` | Idem, en chargeant en lecture seule les extensions du navigateur source de l'import |
 | `npm run build` | Compile dans `out/` |
 | `npm start` | Lance la version compilée de `out/` |
 | `npm run typecheck` | Vérifie les types TypeScript |
@@ -228,7 +267,7 @@ Outils de développement et de test, tous facultatifs :
 | `BROWSY_USER_DATA=<dossier>` | Utilise un profil séparé (indispensable pour les tests automatisés) |
 | `BROWSY_START_URL=<url>` | Ouvre cette adresse dans un onglet au démarrage |
 | `BROWSY_LOAD_EXTENSION=<dossier>` | Charge une extension non empaquetée |
-| `BROWSY_ARC_EXTENSIONS=1` | Charge les extensions installées dans Arc (utilisé par `npm run dev:arc`) |
+| `BROWSY_ARC_EXTENSIONS=1` | Charge les extensions du navigateur source de l'import (utilisé par `npm run dev:arc`) |
 | `BROWSY_CAPTURE=<préfixe>` | Enregistre des captures PNG de l'interface et de l'onglet, sans permission d'enregistrement d'écran |
 | `BROWSY_SCENARIO=<noms>` | Avec `BROWSY_CAPTURE` : scénarios de captures (`ui`, `site-controls`, `extensions`, `toast`, `floating`, `fullscreen`, `swipe`, `theme`, `settings`, `reset`, `onboarding`, `private`, `little`, `peek`), séparés par des virgules |
 | `BROWSY_PROBE_SCRIPT=<fichier.js>` | Avec `BROWSY_START_URL` et `BROWSY_CAPTURE` : exécute ce script dans la page, puis capture à nouveau |
@@ -250,7 +289,7 @@ npm run dev
 npm test
 ```
 
-Les tests couvrent la logique pure, sans Electron : le modèle de données ([tests/model.test.ts](tests/model.test.ts)), la mise en page des Split Views ([tests/layout.test.ts](tests/layout.test.ts)), le geste de glissement entre Spaces ([tests/swipeTracker.test.ts](tests/swipeTracker.test.ts)) et l'import depuis Arc ([tests/arcImport.test.ts](tests/arcImport.test.ts)). [tests/arcImport.real.test.ts](tests/arcImport.real.test.ts) lit les vraies données d'Arc si elles sont présentes sur la machine.
+Les tests couvrent la logique pure, sans Electron : le modèle de données ([tests/model.test.ts](tests/model.test.ts)), la mise en page des Split Views ([tests/layout.test.ts](tests/layout.test.ts)), le geste de glissement entre Spaces ([tests/swipeTracker.test.ts](tests/swipeTracker.test.ts)) et l'import ([tests/arcImport.test.ts](tests/arcImport.test.ts)). [tests/arcImport.real.test.ts](tests/arcImport.real.test.ts) lit les vraies données du navigateur source si elles sont présentes sur la machine.
 
 ## Architecture
 
@@ -273,7 +312,7 @@ src/
 │   ├── profiles.ts      Une session par profil, extensions, Web Store
 │   ├── chromeIdentity.ts  User-agent et Client Hints de Chrome
 │   ├── permissions.ts   Demandes de permissions par site
-│   ├── arcImport.ts     Import depuis Arc
+│   ├── arcImport.ts     Import depuis un autre navigateur
 │   ├── history.ts       Historique SQLite
 │   └── store.ts         Sauvegarde de l'état
 ├── preload/       Ponts entre l'interface et le processus principal, correctifs de compatibilité des extensions
@@ -281,4 +320,4 @@ src/
 └── shared/        Code commun : modèle de données, IPC, recherche, mise en page
 ```
 
-Le modèle de données ([src/shared/model.ts](src/shared/model.ts)) reprend celui d'Arc : un **profil** est une session isolée ; un **Space** appartient à un profil et contient des onglets épinglés (avec dossiers et Split Views) et des onglets du jour ; les **Favorites** sont partagés par les Spaces d'un même profil. Ce sont des fonctions pures, testées sans Electron.
+Le modèle de données ([src/shared/model.ts](src/shared/model.ts)) est le suivant : un **profil** est une session isolée ; un **Space** appartient à un profil et contient des onglets épinglés (avec dossiers et Split Views) et des onglets du jour ; les **Favorites** sont partagés par les Spaces d'un même profil. Ce sont des fonctions pures, testées sans Electron.

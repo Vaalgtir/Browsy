@@ -28,10 +28,10 @@ Première version téléchargeable.
 - Mise à jour depuis l'application : vérification au lancement puis toutes les 6 heures, pop-up en bas à gauche, téléchargement et réinstallation à l'emplacement actuel de l'application.
 - Réglages › À propos : version installée, emplacement, recherche de mises à jour et historique des versions.
 - Licence MIT : Browsy est open source.
-- Sidebar verticale façon Arc : Spaces avec thème et icône, Favorites, onglets épinglés rangés en dossiers, onglets du jour archivés automatiquement, archive consultable.
+- Sidebar verticale : Spaces avec thème et icône, Favorites, onglets épinglés rangés en dossiers, onglets du jour archivés automatiquement, archive consultable.
 - Command bar (⌘T, ⌘L) avec suggestions de l'historique et des onglets ouverts, choix du moteur de recherche.
-- Split View, Peek, mini-fenêtre, Air Traffic Control, Picture-in-Picture automatique.
+- Split View, Peek, mini-fenêtre, routage des liens venus des autres applications, Picture-in-Picture automatique.
 - Profils isolés, extensions du Chrome Web Store, identité Chrome, permissions par site.
 - Developer Mode, DevTools, copie de l'URL (en Markdown, ou en QR code d'un second ⇧⌘C).
-- Raccourcis personnalisables, thème par Space, import depuis Arc, réinitialisation complète.
+- Raccourcis personnalisables, thème par Space, import depuis un autre navigateur, réinitialisation complète.
 - Fenêtre principale restaurée par macOS au relancement.

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { compareVersions, entryMarkdown, notesBetween, parseChangelog, releasedEntries } from '../src/shared/changelog'
 
@@ -87,5 +87,22 @@ describe('notesBetween', () => {
     const entries = parseChangelog(SAMPLE)
     expect(notesBetween(entries, '0.1.0', '0.3.0').map((e) => e.version)).toEqual(['0.3.0', '0.2.0'])
     expect(notesBetween(entries, '0.2.0', '0.2.0')).toEqual([])
+  })
+})
+
+describe('aucune mention d’Arc sur le site', () => {
+  // Le site vitrine affiche les versions publiées du changelog : ni Arc ni ses noms de fonctionnalités (risque juridique).
+  const FORBIDDEN = /\bArc\b|Air Traffic Control|Little Arc/i
+
+  it('dans les versions publiées du changelog', () => {
+    for (const entry of releasedEntries(parseChangelog(readFileSync('CHANGELOG.md', 'utf8')))) {
+      const text = [...entry.intro, ...entry.sections.flatMap((s) => s.items)].join('\n')
+      expect(text, `version ${entry.version}`).not.toMatch(FORBIDDEN)
+    }
+  })
+
+  it('dans les sources du site', () => {
+    const files = ['site/index.html', 'site/public/install.sh', ...readdirSync('site/src').map((f) => `site/src/${f}`)]
+    for (const file of files) expect(readFileSync(file, 'utf8'), file).not.toMatch(FORBIDDEN)
   })
 })
