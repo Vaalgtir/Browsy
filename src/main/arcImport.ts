@@ -19,6 +19,7 @@ import {
   type TabRecord,
   type TodayNode,
 } from '../shared/model'
+import type { ImportCounts, ImportOptions } from '../shared/ipc'
 
 /**
  * Import depuis Arc : Spaces (thèmes, icônes), onglets épinglés, dossiers, Split Views,
@@ -83,6 +84,8 @@ export interface ImportSummary {
   /** Extensions à copier dans les profils Browsy (l'import lui-même ne touche pas au disque). */
   extensions: ArcExtensionInstall[]
 }
+
+export const ALL_IMPORT_OPTIONS: ImportOptions = { spaces: true, favorites: true, extensions: true, linkRules: true, devMode: true }
 
 export function hasArcData(dir = ARC_DIR): boolean {
   return existsSync(join(dir, 'StorableSidebar.json'))
@@ -254,8 +257,11 @@ function convertRules(linkRouting: Json | undefined, spaceIds: Map<string, Id>):
 
 // ── Import ─────────────────────────────────────────────────────────────────
 
-/** Ajoute les données d'Arc à l'état. Un état vierge (un seul Space vide) est remplacé. */
-export function importArc(state: PersistedState, data: ArcData, now = Date.now()): ImportSummary {
+/**
+ * Ajoute les données d'Arc à l'état, pour les catégories choisies dans `options`.
+ * Un état vierge (un seul Space vide) est remplacé par les Spaces importés.
+ */
+export function importArc(state: PersistedState, data: ArcData, options: ImportOptions = ALL_IMPORT_OPTIONS, now = Date.now()): ImportSummary {
   const containers = (data.sidebar?.sidebar as Json | undefined)?.containers as unknown[] | undefined
   const container = objects<Json>(containers).find((c) => c.items)
   if (!container) throw new Error("Données d'Arc introuvables ou dans un format inconnu.")
@@ -323,77 +329,105 @@ export function importArc(state: PersistedState, data: ArcData, now = Date.now()
     return nodes
   }
 
-  // Un état vierge (un seul Space sans onglets) est remplacé plutôt que complété.
-  const pristine = state.spaces.length === 1 && !state.spaces[0].pinned.length && !state.spaces[0].today.length
   const spaceIds = new Map<string, Id>()
-  const imported: Space[] = []
-  for (const arcSpace of arcSpaces) {
-    const containers = new Map(pairs<string, string>(arcSpace.containerIDs.filter((x) => typeof x === 'string')))
-    const pinnedContainer = items.get(containers.get('pinned') ?? '')
-    const todayContainer = items.get(containers.get('unpinned') ?? '')
-    const space: Space = {
-      id: newId(),
-      name: arcSpace.title || 'Space',
-      icon: convertIcon(arcSpace.customInfo?.iconType),
-      theme: convertTheme(arcSpace.customInfo?.windowTheme),
-      profileId: profileOf(arcSpace.profile),
-      pinned: pinnedContainer ? convertNodes(pinnedContainer.childrenIds, true) : [],
-      today: todayContainer
-        ? convertNodes(todayContainer.childrenIds, false).filter((n): n is TodayNode => n.type !== 'folder')
-        : [],
-    }
-    spaceIds.set(arcSpace.id, space.id)
-    summary.pinned += tabIdsIn(space.pinned).length
-    imported.push(space)
-  }
-  if (!imported.length) throw new Error("Aucun Space trouvé dans les données d'Arc.")
-  summary.spaces = imported.length
-
-  if (pristine) {
-    const [old] = state.spaces
-    for (const id of tabIdsIn([...old.pinned, ...old.today])) delete state.tabs[id]
-    state.spaces = imported
-    state.activeSpaceId = imported[0].id
-  } else {
-    state.spaces.push(...imported)
-  }
-
-  // Favoris : un conteneur par profil Arc ([profil, idConteneur, …]).
-  for (const [profile, containerId] of pairs<unknown, string>(container.topAppsContainerIDs as unknown[])) {
-    const favorites = state.favorites[profileOf(profile)] ??= []
-    const existingUrls = new Set(favorites.map((id) => state.tabs[id]?.url))
-    for (const node of convertNodes(items.get(containerId)?.childrenIds ?? [], true)) {
-      if (node.type !== 'tab') continue
-      if (existingUrls.has(state.tabs[node.id].url)) {
-        delete state.tabs[node.id]
-        continue
+  if (options.spaces) {
+    // Un état vierge (un seul Space sans onglets) est remplacé plutôt que complété.
+    const pristine = state.spaces.length === 1 && !state.spaces[0].pinned.length && !state.spaces[0].today.length
+    const imported: Space[] = []
+    for (const arcSpace of arcSpaces) {
+      const containers = new Map(pairs<string, string>(arcSpace.containerIDs.filter((x) => typeof x === 'string')))
+      const pinnedContainer = items.get(containers.get('pinned') ?? '')
+      const todayContainer = items.get(containers.get('unpinned') ?? '')
+      const space: Space = {
+        id: newId(),
+        name: arcSpace.title || 'Space',
+        icon: convertIcon(arcSpace.customInfo?.iconType),
+        theme: convertTheme(arcSpace.customInfo?.windowTheme),
+        profileId: profileOf(arcSpace.profile),
+        pinned: pinnedContainer ? convertNodes(pinnedContainer.childrenIds, true) : [],
+        today: todayContainer
+          ? convertNodes(todayContainer.childrenIds, false).filter((n): n is TodayNode => n.type !== 'folder')
+          : [],
       }
-      favorites.push(node.id)
-      summary.favorites++
+      spaceIds.set(arcSpace.id, space.id)
+      summary.pinned += tabIdsIn(space.pinned).length
+      imported.push(space)
+    }
+    if (!imported.length) throw new Error("Aucun Space trouvé dans les données d'Arc.")
+    summary.spaces = imported.length
+
+    if (pristine) {
+      const [old] = state.spaces
+      for (const id of tabIdsIn([...old.pinned, ...old.today])) delete state.tabs[id]
+      state.spaces = imported
+      state.activeSpaceId = imported[0].id
+    } else {
+      state.spaces.push(...imported)
     }
   }
 
-  const hosts = data.devMode?.state?.enabledHosts ?? []
-  const before = new Set(state.settings.devModeHosts)
-  state.settings.devModeHosts = [...new Set([...state.settings.devModeHosts, ...hosts])]
-  summary.devModeHosts = hosts.filter((h) => !before.has(h)).length
-
-  const { rules, fallback } = convertRules(data.linkRouting, spaceIds)
-  state.settings.linkRules.push(...rules)
-  summary.linkRules = rules.length
-  if (fallback) state.settings.defaultLinkDestination = fallback
-
-  // Extensions : « Default » → profil par défaut, les autres → profils importés.
-  const browsyProfile = (profileDir: string) => (profileDir === 'Default' ? DEFAULT_PROFILE_ID : profileIds.get(profileDir))
-  for (const [profileDir, extensions] of Object.entries(data.extensions ?? {})) {
-    const profileId = browsyProfile(profileDir)
-    if (profileId) summary.extensions.push(...extensions.map((ext) => ({ ...ext, profileId })))
+  if (options.favorites) {
+    // Favoris : un conteneur par profil Arc ([profil, idConteneur, …]).
+    for (const [profile, containerId] of pairs<unknown, string>(container.topAppsContainerIDs as unknown[])) {
+      const favorites = state.favorites[profileOf(profile)] ??= []
+      const existingUrls = new Set(favorites.map((id) => state.tabs[id]?.url))
+      for (const node of convertNodes(items.get(containerId)?.childrenIds ?? [], true)) {
+        if (node.type !== 'tab') continue
+        if (existingUrls.has(state.tabs[node.id].url)) {
+          delete state.tabs[node.id]
+          continue
+        }
+        favorites.push(node.id)
+        summary.favorites++
+      }
+    }
   }
-  for (const [profileDir, ids] of Object.entries(data.pinnedExtensions ?? {})) {
-    const profileId = browsyProfile(profileDir)
-    if (profileId && !state.settings.pinnedExtensions[profileId]) state.settings.pinnedExtensions[profileId] = ids
+
+  if (options.devMode) {
+    const hosts = data.devMode?.state?.enabledHosts ?? []
+    const before = new Set(state.settings.devModeHosts)
+    state.settings.devModeHosts = [...new Set([...state.settings.devModeHosts, ...hosts])]
+    summary.devModeHosts = hosts.filter((h) => !before.has(h)).length
+  }
+
+  // Une règle vers un Space non importé ouvre le lien dans le dernier Space utilisé.
+  if (options.linkRules) {
+    const { rules, fallback } = convertRules(data.linkRouting, spaceIds)
+    state.settings.linkRules.push(...rules)
+    summary.linkRules = rules.length
+    if (fallback) state.settings.defaultLinkDestination = fallback
+  }
+
+  if (options.extensions) {
+    // Extensions : « Default » → profil par défaut, les autres → profils importés.
+    const browsyProfile = (profileDir: string) => (profileDir === 'Default' ? DEFAULT_PROFILE_ID : profileIds.get(profileDir))
+    for (const [profileDir, extensions] of Object.entries(data.extensions ?? {})) {
+      const profileId = browsyProfile(profileDir)
+      if (profileId) summary.extensions.push(...extensions.map((ext) => ({ ...ext, profileId })))
+    }
+    for (const [profileDir, ids] of Object.entries(data.pinnedExtensions ?? {})) {
+      const profileId = browsyProfile(profileDir)
+      if (profileId && !state.settings.pinnedExtensions[profileId]) state.settings.pinnedExtensions[profileId] = ids
+    }
   }
 
   state.settings.arcImport = 'done'
   return summary
+}
+
+/** Ce que l'import apporterait, calculé sur une copie de l'état (rien n'est modifié). */
+export function previewArcImport(state: PersistedState, data: ArcData): ImportCounts {
+  const summary = importArc(structuredClone(state), { ...data, favicon: undefined })
+  return countsOf(summary)
+}
+
+export function countsOf(summary: ImportSummary, extensions = summary.extensions.length): ImportCounts {
+  return {
+    spaces: summary.spaces,
+    pinned: summary.pinned,
+    favorites: summary.favorites,
+    extensions,
+    linkRules: summary.linkRules,
+    devMode: summary.devModeHosts,
+  }
 }

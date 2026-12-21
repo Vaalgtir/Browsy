@@ -157,6 +157,21 @@ export const IconCode = () => (
   </svg>
 )
 
+/** Inspecter : curseur dans un cadre (outils de développement). */
+export const IconInspect = () => (
+  <svg {...base}>
+    <path d="M13.5 7V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v8A1.5 1.5 0 0 0 4 13.5h3" />
+    <path d="m8.5 8.5 5.5 2-2.3.9-.9 2.3z" />
+  </svg>
+)
+
+/** Autorisation d'un site (caméra, micro, position…). */
+export const IconShield = () => (
+  <svg {...base}>
+    <path d="M8 2 3 4v3.6c0 3 2.1 5.5 5 6.4 2.9-.9 5-3.4 5-6.4V4z" />
+  </svg>
+)
+
 export const IconLock = () => (
   <svg {...base} width={12} height={12} viewBox="0 0 16 16">
     <rect x="3.5" y="7" width="9" height="7" rx="1.5" />
@@ -173,12 +188,6 @@ export const IconWarning = () => (
 export const IconCheck = () => (
   <svg {...base}>
     <path d="m3.5 8.5 3 3 6-7" />
-  </svg>
-)
-
-export const IconPin = ({ filled }: { filled?: boolean }) => (
-  <svg {...base} width={14} height={14}>
-    <path d="M6 2.5h4l-.5 4 2 2v1h-7v-1l2-2zM8 9.5V14" fill={filled ? 'currentColor' : 'none'} />
   </svg>
 )
 
@@ -199,12 +208,6 @@ export const IconSplit = () => (
   <svg {...base} width={14} height={14}>
     <rect x="2" y="3" width="12" height="10" rx="2" />
     <path d="M8 3v10" />
-  </svg>
-)
-
-export const IconPuzzle = () => (
-  <svg {...base}>
-    <path d="M6.5 2.8a1.4 1.4 0 0 1 2.8 0V4h2.2a1 1 0 0 1 1 1v2.2h-1.2a1.4 1.4 0 0 0 0 2.8h1.2v2.2a1 1 0 0 1-1 1H9.3v-1.2a1.4 1.4 0 0 0-2.8 0V13.2H4.3a1 1 0 0 1-1-1V10h1.2a1.4 1.4 0 0 0 0-2.8H3.3V5a1 1 0 0 1 1-1h2.2z" />
   </svg>
 )
 

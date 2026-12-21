@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, dialog, net, type WebContents } from 'electron'
-import type { BrowserAction, ExtensionInfo, LittleAction, OverlayAction, OverlayState, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
-import { CARD_INSET, type Rect } from '../shared/layout'
+import type { BrowserAction, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
+import { CARD_INSET, peekBounds, type Rect } from '../shared/layout'
 import {
   DEFAULT_PROFILE_ID,
   SPACE_PALETTE,
@@ -34,7 +34,7 @@ import {
 import { SEARCH_ENGINES, hostOf, isDevModeUrl, resolveInput } from '../shared/search'
 import type { App } from './App'
 import { installArcExtensions } from './arcExtensions'
-import { hasArcData, importArc, readArcData } from './arcImport'
+import { countsOf, hasArcData, importArc, readArcData } from './arcImport'
 import { COMMANDS } from './commands'
 import { Bubble, FloatingSidebar, FLOATING_MARGIN, loadUi } from './floating'
 import { Overlay } from './Overlay'
@@ -46,8 +46,6 @@ const TOAST_MS = 1800
 const TOAST_SIZE = { width: 300, height: 76 }
 const STATUS_SIZE = { width: 520, height: 34 }
 const COLOR_NAMES = ['Bleuet', 'Lilas', 'Rose', 'Pêche', 'Citron', 'Pistache', 'Menthe', 'Ciel', 'Gris', 'Ardoise']
-/** Marge du panneau Peek dans la carte de contenu. */
-const PEEK_INSET = { x: 56, top: 64, bottom: 28 }
 
 /** Script de page : Picture-in-Picture sur la vidéo en cours de lecture. */
 const ENTER_PIP = `(async () => {
@@ -88,13 +86,13 @@ export class Browser {
   private broadcastPending = false
   private toastTimer: NodeJS.Timeout | null = null
   private toastId = 0
-  /** Vue de sidebar (fixe ou flottante) qui a ouvert le menu des extensions. */
-  private extensionsMenuSender: WebContents | null = null
+  /** Bouton « Contrôles du site » (coordonnées de la fenêtre) : ancre du menu et des popups d'extensions. */
+  private siteControlsAnchor: Rect = { x: 200, y: 50, width: 28, height: 28 }
   /** Onglets qui ont joué un média dans cette session (contrôles dans la sidebar). */
   private readonly mediaTabs = new Set<Id>()
   /** Onglets passés en Picture-in-Picture automatique. */
   private readonly pipTabs = new Set<Id>()
-  private peek: { view: WebContentsView; profile: ProfileContext; fromId: Id } | null = null
+  private peek: { view: WebContentsView; profile: ProfileContext; fromId: Id; backdrop?: PeekBackdrop[] } | null = null
 
   constructor(
     readonly app: App,
@@ -238,6 +236,13 @@ export class Browser {
   /** Dev : vues de l'interface (captures automatisées). */
   devViews() {
     return { floating: this.floating, toast: this.toastBubble.view.webContents, overlay: this.overlay.view.webContents }
+  }
+
+  /** Dev : vue de Peek, bornes et rang dans la pile des vues (le dernier est au premier plan). */
+  devPeek(): { view: WebContentsView; index: number; count: number } | null {
+    if (!this.peek) return null
+    const children = this.win.contentView.children
+    return { view: this.peek.view, index: children.indexOf(this.peek.view), count: children.length }
   }
 
   get overlayWebContents(): WebContents {
@@ -555,6 +560,8 @@ export class Browser {
 
   async openPeek(url: string, fromId: Id): Promise<void> {
     this.closePeek(false)
+    // Capturées avant que Peek ne les recouvre : l'overlay les affiche floutées derrière le panneau.
+    const backdrop = this.capturePeekBackdrop()
     const profile = await this.profile(profileOfTab(this.state, fromId))
     const view = new WebContentsView({ webPreferences: { session: profile.session, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     view.setBorderRadius(12)
@@ -562,7 +569,7 @@ export class Browser {
     this.peek = { view, profile, fromId }
     const update = () => {
       if (this.peek?.view !== view || view.webContents.isDestroyed()) return
-      this.overlay.set({ kind: 'peek', url: view.webContents.getURL() || url, title: view.webContents.getTitle(), loading: view.webContents.isLoading() })
+      this.overlay.update({ kind: 'peek', url: view.webContents.getURL() || url, title: view.webContents.getTitle(), loading: view.webContents.isLoading(), backdrop: this.peek.backdrop })
     }
     view.webContents.on('page-title-updated', update)
     view.webContents.on('did-start-loading', update)
@@ -580,17 +587,33 @@ export class Browser {
     this.layoutPeek()
     view.webContents.loadURL(url)
     view.webContents.focus()
+    void backdrop.then((images) => {
+      if (this.peek?.view !== view || !images.length) return
+      this.peek.backdrop = images
+      update()
+    })
+  }
+
+  /** Pages affichées (une, ou plusieurs en Split View), en petites images : le flou n'a pas besoin de détail. */
+  private async capturePeekBackdrop(): Promise<PeekBackdrop[]> {
+    const shots = this.views.shown.map(async (id) => {
+      const view = this.views.get(id)
+      if (!view || view.webContents.isDestroyed()) return null
+      try {
+        const image = await view.webContents.capturePage()
+        if (image.isEmpty()) return null
+        const small = image.resize({ width: Math.max(1, Math.round(image.getSize().width / 4)), quality: 'good' })
+        return { rect: view.getBounds(), src: `data:image/jpeg;base64,${small.toJPEG(70).toString('base64')}` }
+      } catch {
+        return null
+      }
+    })
+    return (await Promise.all(shots)).filter((shot): shot is PeekBackdrop => !!shot)
   }
 
   private layoutPeek(): void {
     if (!this.peek) return
-    const { card } = this.views.currentLayout()
-    this.peek.view.setBounds({
-      x: card.x + PEEK_INSET.x,
-      y: card.y + PEEK_INSET.top,
-      width: Math.max(200, card.width - PEEK_INSET.x * 2),
-      height: Math.max(200, card.height - PEEK_INSET.top - PEEK_INSET.bottom),
-    })
+    this.peek.view.setBounds(peekBounds(this.views.currentLayout().card))
   }
 
   /** Ferme Peek (et l'overlay qui l'encadre). */
@@ -627,20 +650,14 @@ export class Browser {
 
   // ── Import Arc ──────────────────────────────────────────────────────────
 
-  /** Importe Spaces, épinglés, favoris, Developer Mode et Air Traffic Control depuis Arc. */
-  async importFromArc(firstLaunch = false): Promise<void> {
+  /** Premier lancement : propose d'ouvrir l'import (section des réglages). */
+  async offerArcImport(): Promise<void> {
     if (this.isPrivate) return
-    if (!hasArcData()) {
-      await dialog.showMessageBox(this.win, { type: 'info', message: "Aucune donnée d'Arc trouvée sur ce Mac." })
-      return
-    }
     const { response } = await dialog.showMessageBox(this.win, {
       type: 'question',
-      message: 'Importer tes Spaces depuis Arc ?',
-      detail:
-        "Spaces (thèmes et icônes), onglets épinglés, dossiers, Split Views, favoris, extensions (et leur épinglage), sites en Developer Mode et règles d'Air Traffic Control. " +
-        "Les données d'Arc ne sont pas modifiées. Les connexions aux sites (cookies) et les réglages des extensions ne sont pas repris.",
-      buttons: firstLaunch ? ['Importer', 'Plus tard', 'Ne plus demander'] : ['Importer', 'Annuler'],
+      message: 'Reprendre tes données depuis Arc ?',
+      detail: "Spaces, onglets épinglés, favoris, extensions… Tu choisis ce que tu importes. Les données d'Arc ne sont pas modifiées.",
+      buttons: ['Choisir quoi importer…', 'Plus tard', 'Ne plus demander'],
       defaultId: 0,
       cancelId: 1,
     })
@@ -648,19 +665,22 @@ export class Browser {
       this.state.settings.arcImport = 'declined'
       this.changed()
     }
-    if (response !== 0) return
+    if (response === 0) this.app.openSettings('import')
+  }
+
+  /** Importe depuis Arc les catégories choisies, puis installe les extensions retenues. */
+  async runArcImport(options: ImportOptions): Promise<ImportResult> {
+    if (this.isPrivate) return { ok: false, error: "L'import n'est pas possible depuis une fenêtre privée." }
+    if (!hasArcData()) return { ok: false, error: "Aucune donnée d'Arc trouvée sur ce Mac." }
     try {
-      const summary = importArc(this.state, readArcData())
+      const summary = importArc(this.state, readArcData(), options)
       const extensions = await installArcExtensions(summary.extensions, extensionsPathOf, async (id) => (await this.app.profile(id)).session)
       await this.selectSpace(this.state.activeSpaceId)
       this.app.rebuildMenu()
-      await dialog.showMessageBox(this.win, {
-        type: 'info',
-        message: 'Import terminé',
-        detail: `${summary.spaces} Spaces, ${summary.pinned} onglets épinglés, ${summary.favorites} favoris, ${summary.devModeHosts} sites en Developer Mode, ${summary.linkRules} règle(s) de liens, ${extensions} extension(s).`,
-      })
+      this.changed()
+      return { ok: true, counts: countsOf(summary, extensions) }
     } catch (error) {
-      await dialog.showMessageBox(this.win, { type: 'error', message: "L'import a échoué", detail: String(error) })
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   }
 
@@ -771,29 +791,29 @@ export class Browser {
     }
   }
 
+  /** Menu « Contrôles du site » : réglages du site et extensions du profil. */
   async openSiteControls(anchor?: Rect): Promise<void> {
+    if (anchor) this.siteControlsAnchor = anchor
     const tabId = this.activeTabId
     const site = tabId ? await this.siteInfo(tabId) : undefined
-    if (site) this.overlay.set({ kind: 'site-controls', site }, anchor)
+    if (!site) return
+    const extensions = await this.extensionList()
+    const partition = partitionOf(this.space.profileId)
+    const theme = this.space.theme
+    this.overlay.set({ kind: 'site-controls', site, extensions, partition, anchor: this.siteControlsAnchor, theme }, this.siteControlsAnchor)
   }
 
-  /** Extensions du profil affiché ayant un bouton, avec leur état épinglé. */
+  /** Extensions du profil affiché ayant un bouton : épinglées (import Arc) d'abord, puis par nom. */
   private async extensionList(): Promise<ExtensionInfo[]> {
     if (this.isPrivate) return []
-    const profileId = this.space.profileId
-    const profile = await this.profile(profileId)
-    const pinned = this.state.settings.pinnedExtensions[profileId]
+    const profile = await this.profile(this.space.profileId)
+    const pinned = this.state.settings.pinnedExtensions[this.space.profileId] ?? []
+    const rank = (id: string) => (pinned.includes(id) ? pinned.indexOf(id) : pinned.length)
     return profile.session.extensions
       .getAllExtensions()
       .filter((e) => e.manifest.action || e.manifest.browser_action)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((e, i) => ({ id: e.id, name: e.name, pinned: pinned ? pinned.includes(e.id) : i < 3 }))
-  }
-
-  /** Petit menu des extensions (bouton puzzle de la barre d'URL). */
-  async openExtensionsMenu(anchor?: Rect): Promise<void> {
-    const extensions = await this.extensionList()
-    this.overlay.set({ kind: 'extensions', extensions, partition: partitionOf(this.space.profileId) }, anchor)
+      .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
+      .map((e) => ({ id: e.id, name: e.name }))
   }
 
   /** Position d'un élément de la sidebar flottante, ramenée aux coordonnées de la fenêtre. */
@@ -1022,25 +1042,6 @@ export class Browser {
       case 'devMode.toggle':
         this.toggleDevMode(action.host)
         break
-      case 'extension.pin': {
-        const profileId = this.space.profileId
-        const current = s.settings.pinnedExtensions[profileId] ?? (await this.extensionList()).filter((e) => e.pinned).map((e) => e.id)
-        s.settings.pinnedExtensions[profileId] = action.pinned ? [...new Set([...current, action.id])] : current.filter((x) => x !== action.id)
-        this.changed()
-        if (this.overlay.current.kind === 'extensions') void this.openExtensionsMenu()
-        break
-      }
-      case 'extension.activate': {
-        // Le popup de l'extension s'ouvre depuis la sidebar, ancré sur le bouton puzzle.
-        const target = this.extensionsMenuSender && !this.extensionsMenuSender.isDestroyed() ? this.extensionsMenuSender : this.win.webContents
-        this.closeOverlay()
-        target.send('ui:event', { type: 'activate-extension', id: action.id } satisfies UiEvent)
-        break
-      }
-      case 'ui.extensionsMenu':
-        this.extensionsMenuSender = sender ?? null
-        await this.openExtensionsMenu(this.translateAnchor(sender, action.anchor))
-        break
       case 'settings.update':
         Object.assign(this.app.state.settings, action.patch)
         if (this.isPrivate) Object.assign(s.settings, action.patch)
@@ -1061,10 +1062,13 @@ export class Browser {
         this.openCommandBar(action.mode)
         break
       case 'ui.siteControls':
-        await this.openSiteControls(this.translateAnchor(sender, action.anchor))
+        // Bouton bascule : un second clic referme le menu.
+        if (this.overlay.toggledOff((o) => o.kind === 'site-controls')) this.closeOverlay()
+        else await this.openSiteControls(this.translateAnchor(sender, action.anchor))
         break
       case 'ui.themeEditor':
-        this.openThemeEditor(action.spaceId, action.anchor ? this.translateAnchor(sender, action.anchor) : undefined)
+        if (this.overlay.toggledOff((o) => o.kind === 'theme-editor' && o.spaceId === action.spaceId)) this.closeOverlay()
+        else this.openThemeEditor(action.spaceId, action.anchor ? this.translateAnchor(sender, action.anchor) : undefined)
         break
       case 'ui.openSettings':
         this.app.openSettings()
@@ -1121,7 +1125,7 @@ export class Browser {
         break
       }
       case 'arc.import':
-        await this.importFromArc()
+        this.app.openSettings('import')
         break
       case 'command.run':
         await this.runCommand(action.id)
@@ -1133,6 +1137,9 @@ export class Browser {
         break
       case 'overlay.close':
         this.closeOverlay()
+        break
+      case 'overlay.fit':
+        this.overlay.fit(action.height)
         break
       case 'commandBar.submit': {
         const current = this.overlay.current
@@ -1176,6 +1183,19 @@ export class Browser {
         setPermission(action.key, action.decision)
         if (this.overlay.current.kind === 'site-controls') void this.openSiteControls()
         break
+      case 'site.moreMenu': {
+        const site = await this.siteInfo(action.tabId)
+        Menu.buildFromTemplate([
+          {
+            label: 'Effacer les cookies et données du site',
+            enabled: !!site?.origin,
+            click: () => void this.dispatch({ type: 'site.clearData', tabId: action.tabId }),
+          },
+          { type: 'separator' },
+          { label: 'Réglages de Browsy…', click: () => void this.dispatch({ type: 'ui.openSettings' }) },
+        ]).popup({ window: this.win })
+        break
+      }
       case 'site.clearData': {
         const site = await this.siteInfo(action.tabId)
         const wc = this.views.get(action.tabId)?.webContents

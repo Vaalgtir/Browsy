@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { convertIcon, convertTheme, importArc, type ArcData } from '../src/main/arcImport'
+import { ALL_IMPORT_OPTIONS, convertIcon, convertTheme, importArc, previewArcImport, type ArcData } from '../src/main/arcImport'
 import { createInitialState, locateTab, tabIdsIn, type FolderNode, type SplitNode } from '../src/shared/model'
 
 const tabItem = (id: string, url: string, title: string | null = null) => ({
@@ -103,6 +103,24 @@ describe('import Arc', () => {
     expect(state.spaces.length).toBe(spacesBefore + 1)
     expect(state.favorites.default.length).toBe(1)
     expect(tabIdsIn(state.spaces[1].pinned).length).toBe(4)
+  })
+
+  it("n'importe que les catégories choisies", () => {
+    const state = createInitialState()
+    const before = structuredClone(state)
+    const summary = importArc(state, arc, { ...ALL_IMPORT_OPTIONS, spaces: false, extensions: false, devMode: false })
+    expect(state.spaces).toEqual(before.spaces)
+    expect(summary).toMatchObject({ spaces: 0, pinned: 0, favorites: 1, devModeHosts: 0, linkRules: 1, extensions: [] })
+    expect(state.settings.devModeHosts).toEqual([])
+    expect(state.settings.pinnedExtensions).toEqual({})
+    expect(state.favorites.default.length).toBe(1)
+  })
+
+  it("calcule l'aperçu sans modifier l'état", () => {
+    const state = createInitialState()
+    const before = structuredClone(state)
+    expect(previewArcImport(state, arc)).toEqual({ spaces: 1, pinned: 4, favorites: 1, extensions: 1, linkRules: 1, devMode: 2 })
+    expect(state).toEqual(before)
   })
 
   it('convertit icônes et thèmes', () => {

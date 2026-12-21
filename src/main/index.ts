@@ -1,6 +1,6 @@
 import { app, ipcMain, session, type WebContents } from 'electron'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
-import type { BrowserAction, LittleAction, OverlayAction } from '../shared/ipc'
+import type { BrowserAction, ImportOptions, ImportSourceId, LittleAction, OverlayAction } from '../shared/ipc'
 import { DEFAULT_PROFILE_ID } from '../shared/model'
 import { App } from './App'
 import { loadArcExtensions } from './arcExtensions'
@@ -61,6 +61,9 @@ function registerIpc(): void {
   ipcMain.handle('ui:suggest', (e, query: string) => windowOf(e.sender)?.suggest(query) ?? [])
   ipcMain.handle('ui:history', (e, query: string) => (windowOf(e.sender) ?? browsy?.mainWindow())?.searchHistory(query) ?? [])
   ipcMain.handle('ui:commands', () => browsy?.commands() ?? [])
+  ipcMain.handle('ui:import-sources', () => browsy?.importSources() ?? [])
+  ipcMain.handle('ui:import-preview', (_e, source: ImportSourceId) => browsy?.importPreview(source))
+  ipcMain.handle('ui:import-run', (_e, source: ImportSourceId, options: ImportOptions) => browsy?.runImport(source, options))
 }
 
 app.whenReady().then(async () => {

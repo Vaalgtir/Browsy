@@ -71,6 +71,23 @@ export function splitPanes(page: Rect, sizes: number[], gap = SPLIT_GAP): Rect[]
   return rects
 }
 
+/** Peek : marge latérale (au moins de quoi loger la colonne de boutons) et verticale dans la carte. */
+export const PEEK_MARGIN = { min: 72, max: 160, ratio: 0.09, y: 6 }
+
+/**
+ * Panneau de Peek, comme dans Arc : plus étroit que la carte, presque toute sa hauteur,
+ * avec une colonne de boutons dans la marge de droite.
+ */
+export function peekBounds(card: Rect): Rect {
+  const x = Math.min(PEEK_MARGIN.max, Math.max(PEEK_MARGIN.min, Math.round(card.width * PEEK_MARGIN.ratio)))
+  return {
+    x: card.x + x,
+    y: card.y + PEEK_MARGIN.y,
+    width: Math.max(200, card.width - x * 2),
+    height: Math.max(200, card.height - PEEK_MARGIN.y * 2),
+  }
+}
+
 export function roundRect(r: Rect): Rect {
   return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
 }
