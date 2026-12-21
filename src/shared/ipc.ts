@@ -169,6 +169,8 @@ export interface Toast {
   id: number
   message: string
   detail?: string
+  /** QR code du lien (SVG), affiché au second ⌘⇧C. */
+  qr?: string
 }
 
 export interface HistoryItem {

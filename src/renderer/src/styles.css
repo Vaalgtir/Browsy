@@ -1874,6 +1874,39 @@ html[data-view='overlay'] .icon-button {
   font-size: 12.5px;
 }
 
+.toast-qr {
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 14px 12px;
+  text-align: center;
+  transform-origin: bottom center;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+}
+
+.toast-qr .toast-text {
+  align-items: center;
+  width: 100%;
+}
+
+/* Fond blanc quel que soit le thème : un QR clair sur sombre se scanne mal. */
+.toast-qr-code {
+  width: 220px;
+  height: 220px;
+  padding: 12px;
+  border-radius: 10px;
+  background: white;
+}
+
+.toast-qr-code svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .status-stage {
   position: fixed;
   inset: 0;

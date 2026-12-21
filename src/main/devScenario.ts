@@ -5,7 +5,7 @@ import type { Browser } from './Browser'
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,floating,fullscreen,fullscreen-sidebar),
+ * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,toast-qr,floating,fullscreen,fullscreen-sidebar),
  * pour vérifier le rendu sans permission d'enregistrement d'écran.
  */
 export async function runScenarios(app: App, browser: Browser, names: string[], prefix: string): Promise<void> {
@@ -74,6 +74,14 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
     } else if (name === 'toast') {
       browser.copyUrl()
       await delay(500)
+      await shot(views.toast, name)
+    } else if (name === 'toast-qr') {
+      await browser.dispatch({ type: 'tab.new', url: 'https://example.com/un/lien/a/scanner' })
+      await delay(1500)
+      browser.copyUrl()
+      await delay(300)
+      browser.copyUrl()
+      await delay(600)
       await shot(views.toast, name)
     } else if (name === 'floating') {
       browser.toggleSidebar()
