@@ -1,0 +1,25 @@
+# Changelog
+
+Toutes les évolutions notables de Browsy sont consignées ici. Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les numéros de version suivent le [versionnage sémantique](https://semver.org/lang/fr/).
+
+Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demandent une action ou modifient un comportement existant : format des données du profil, réglage retiré, raccourci par défaut changé… Ils sont mis en avant dans l'application avant chaque mise à jour.
+
+## [Non publié]
+
+## [0.1.0] — 2026-12-21
+
+Première version téléchargeable.
+
+### Ajouts
+
+- Version compilée publiée sur GitHub à chaque nouvelle version, et site de présentation sur [browsy.doug-apes.fr](https://browsy.doug-apes.fr).
+- Mise à jour depuis l'application : vérification au lancement puis toutes les 6 heures, pop-up en bas à gauche, téléchargement et réinstallation à l'emplacement actuel de l'application.
+- Réglages › À propos : version installée, emplacement, recherche de mises à jour et historique des versions.
+- Licence MIT : Browsy est open source.
+- Sidebar verticale façon Arc : Spaces avec thème et icône, Favorites, onglets épinglés rangés en dossiers, onglets du jour archivés automatiquement, archive consultable.
+- Command bar (⌘T, ⌘L) avec suggestions de l'historique et des onglets ouverts, choix du moteur de recherche.
+- Split View, Peek, mini-fenêtre, Air Traffic Control, Picture-in-Picture automatique.
+- Profils isolés, extensions du Chrome Web Store, identité Chrome, permissions par site.
+- Developer Mode, DevTools, copie de l'URL (en Markdown, ou en QR code d'un second ⇧⌘C).
+- Raccourcis personnalisables, thème par Space, import depuis Arc, réinitialisation complète.
+- Fenêtre principale restaurée par macOS au relancement.
