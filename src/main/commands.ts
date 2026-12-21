@@ -73,7 +73,7 @@ export const COMMANDS: Command[] = [
     },
   },
   { id: 'window.close', label: 'Fermer la fenêtre', menu: 'Fichier', accelerator: 'CmdOrCtrl+Shift+W', palette: false, run: (b) => b.win.close() },
-  { id: 'arc.import', label: 'Importer depuis Arc…', menu: 'Fichier', separator: true, run: (b) => b.importFromArc() },
+  { id: 'arc.import', label: 'Importer depuis un navigateur…', menu: 'Fichier', separator: true, run: (b) => b.app.openSettings('import') },
   { id: 'page.print', label: 'Imprimer…', menu: 'Fichier', accelerator: 'CmdOrCtrl+P', separator: true, run: (b) => b.activeWebContents()?.print() },
 
   // Édition (après les rôles standards Couper / Copier / Coller)

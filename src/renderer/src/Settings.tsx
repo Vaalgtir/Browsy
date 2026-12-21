@@ -3,17 +3,23 @@ import type { BrowserAction, CommandInfo, UiState } from '../../shared/ipc'
 import { DEFAULT_PROFILE_ID, newId, type LinkDestination, type LinkRule, type SearchEngineId, type Settings as SettingsData } from '../../shared/model'
 import { SEARCH_ENGINES } from '../../shared/search'
 import { IconClose, IconPlus } from './icons'
+import { ImportSection } from './ImportSection'
 import { browsy, useUiState } from './useBrowser'
 
-type Section = 'general' | 'profiles' | 'shortcuts' | 'links' | 'advanced'
+type Section = 'general' | 'profiles' | 'shortcuts' | 'links' | 'import' | 'advanced'
 
 const SECTIONS: [Section, string][] = [
   ['general', 'Général'],
   ['profiles', 'Profils'],
   ['shortcuts', 'Raccourcis'],
   ['links', 'Liens'],
+  ['import', 'Importer'],
   ['advanced', 'Avancé'],
 ]
+
+const isSection = (value: string | null): value is Section => SECTIONS.some(([id]) => id === value)
+const requested = new URLSearchParams(location.search).get('section')
+const initialSection: Section = isSection(requested) ? requested : 'general'
 
 const dispatch = (action: BrowserAction) => browsy().dispatch(action)
 const updateSettings = (patch: Partial<SettingsData>) => dispatch({ type: 'settings.update', patch })
@@ -21,9 +27,12 @@ const updateSettings = (patch: Partial<SettingsData>) => dispatch({ type: 'setti
 /** Fenêtre de réglages (⌘,). */
 export function Settings() {
   const state = useUiState()
-  const [section, setSection] = useState<Section>('general')
+  const [section, setSection] = useState<Section>(initialSection)
   useEffect(() => {
     document.title = 'Réglages'
+    return browsy().onEvent((event) => {
+      if (event.type === 'settings-section' && isSection(event.section)) setSection(event.section)
+    })
   }, [])
   if (!state) return null
   return (
@@ -37,11 +46,15 @@ export function Settings() {
         ))}
       </nav>
       <main className="settings-main">
-        {section === 'general' && <General state={state} />}
-        {section === 'profiles' && <Profiles state={state} />}
-        {section === 'shortcuts' && <Shortcuts state={state} />}
-        {section === 'links' && <Links state={state} />}
-        {section === 'advanced' && <Advanced state={state} />}
+        {/* Clé = section : chaque changement d'onglet rejoue l'entrée du contenu. */}
+        <div key={section} className="settings-page">
+          {section === 'general' && <General state={state} />}
+          {section === 'profiles' && <Profiles state={state} />}
+          {section === 'shortcuts' && <Shortcuts state={state} />}
+          {section === 'links' && <Links state={state} />}
+          {section === 'import' && <ImportSection state={state} />}
+          {section === 'advanced' && <Advanced state={state} />}
+        </div>
       </main>
     </div>
   )
@@ -87,11 +100,6 @@ function General({ state }: { state: UiState }) {
       <Row label="Navigateur par défaut" hint="macOS demande une confirmation. Fonctionne avec l'application installée.">
         <button className="settings-button" onClick={() => dispatch({ type: 'browser.setDefault' })}>
           Définir Browsy par défaut
-        </button>
-      </Row>
-      <Row label="Arc" hint="Spaces, épinglés, favoris, extensions épinglées, Developer Mode et règles de liens.">
-        <button className="settings-button" onClick={() => dispatch({ type: 'arc.import' })}>
-          Importer depuis Arc…
         </button>
       </Row>
     </>

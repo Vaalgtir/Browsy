@@ -34,7 +34,7 @@ import {
 import { SEARCH_ENGINES, hostOf, isDevModeUrl, resolveInput } from '../shared/search'
 import type { App } from './App'
 import { installArcExtensions } from './arcExtensions'
-import { hasArcData, importArc, readArcData } from './arcImport'
+import { countsOf, hasArcData, importArc, readArcData } from './arcImport'
 import { COMMANDS } from './commands'
 import { Bubble, FloatingSidebar, FLOATING_MARGIN, loadUi } from './floating'
 import { Overlay } from './Overlay'
@@ -627,20 +627,14 @@ export class Browser {
 
   // ── Import Arc ──────────────────────────────────────────────────────────
 
-  /** Importe Spaces, épinglés, favoris, Developer Mode et Air Traffic Control depuis Arc. */
-  async importFromArc(firstLaunch = false): Promise<void> {
+  /** Premier lancement : propose d'ouvrir l'import (section des réglages). */
+  async offerArcImport(): Promise<void> {
     if (this.isPrivate) return
-    if (!hasArcData()) {
-      await dialog.showMessageBox(this.win, { type: 'info', message: "Aucune donnée d'Arc trouvée sur ce Mac." })
-      return
-    }
     const { response } = await dialog.showMessageBox(this.win, {
       type: 'question',
-      message: 'Importer tes Spaces depuis Arc ?',
-      detail:
-        "Spaces (thèmes et icônes), onglets épinglés, dossiers, Split Views, favoris, extensions (et leur épinglage), sites en Developer Mode et règles d'Air Traffic Control. " +
-        "Les données d'Arc ne sont pas modifiées. Les connexions aux sites (cookies) et les réglages des extensions ne sont pas repris.",
-      buttons: firstLaunch ? ['Importer', 'Plus tard', 'Ne plus demander'] : ['Importer', 'Annuler'],
+      message: 'Reprendre tes données depuis Arc ?',
+      detail: "Spaces, onglets épinglés, favoris, extensions… Tu choisis ce que tu importes. Les données d'Arc ne sont pas modifiées.",
+      buttons: ['Choisir quoi importer…', 'Plus tard', 'Ne plus demander'],
       defaultId: 0,
       cancelId: 1,
     })
@@ -648,19 +642,22 @@ export class Browser {
       this.state.settings.arcImport = 'declined'
       this.changed()
     }
-    if (response !== 0) return
+    if (response === 0) this.app.openSettings('import')
+  }
+
+  /** Importe depuis Arc les catégories choisies, puis installe les extensions retenues. */
+  async runArcImport(options: ImportOptions): Promise<ImportResult> {
+    if (this.isPrivate) return { ok: false, error: "L'import n'est pas possible depuis une fenêtre privée." }
+    if (!hasArcData()) return { ok: false, error: "Aucune donnée d'Arc trouvée sur ce Mac." }
     try {
-      const summary = importArc(this.state, readArcData())
+      const summary = importArc(this.state, readArcData(), options)
       const extensions = await installArcExtensions(summary.extensions, extensionsPathOf, async (id) => (await this.app.profile(id)).session)
       await this.selectSpace(this.state.activeSpaceId)
       this.app.rebuildMenu()
-      await dialog.showMessageBox(this.win, {
-        type: 'info',
-        message: 'Import terminé',
-        detail: `${summary.spaces} Spaces, ${summary.pinned} onglets épinglés, ${summary.favorites} favoris, ${summary.devModeHosts} sites en Developer Mode, ${summary.linkRules} règle(s) de liens, ${extensions} extension(s).`,
-      })
+      this.changed()
+      return { ok: true, counts: countsOf(summary, extensions) }
     } catch (error) {
-      await dialog.showMessageBox(this.win, { type: 'error', message: "L'import a échoué", detail: String(error) })
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   }
 
@@ -1105,7 +1102,7 @@ export class Browser {
         break
       }
       case 'arc.import':
-        await this.importFromArc()
+        this.app.openSettings('import')
         break
       case 'command.run':
         await this.runCommand(action.id)

@@ -160,9 +160,9 @@ export type UiEvent =
   | { type: 'rename-folder'; spaceId: Id; id: Id }
   | { type: 'rename-tab'; id: Id }
   | { type: 'floating-show' }
-  /** Ouvrir le popup d'une extension, ancré sur le bouton puzzle de la barre d'URL. */
-  | { type: 'activate-extension'; id: string }
   | { type: 'open-library'; tab: 'downloads' | 'archive' | 'history' }
+  /** Fenêtre de réglages : afficher une section (« import »…). */
+  | { type: 'settings-section'; section: string }
 
 /** Petite notification (« Lien copié »). */
 export interface Toast {
@@ -197,6 +197,34 @@ export interface LittleState {
 
 export type LittleAction = { type: 'little.expand' } | { type: 'little.back' } | { type: 'little.forward' } | { type: 'little.reload' } | { type: 'little.copy' }
 
+// ── Import depuis un autre navigateur ──────────────────────────────────────
+
+/** Navigateurs dont on sait importer les données (Arc seulement pour l'instant). */
+export type ImportSourceId = 'arc'
+
+export interface ImportSource {
+  id: ImportSourceId
+  name: string
+  /** Données trouvées sur ce Mac. */
+  available: boolean
+  /** Icône de l'application (data URL), si elle est installée. */
+  icon?: string
+}
+
+/** Catégories de données à importer. */
+export interface ImportOptions {
+  spaces: boolean
+  favorites: boolean
+  extensions: boolean
+  linkRules: boolean
+  devMode: boolean
+}
+
+/** Quantités par catégorie (aperçu avant import, ou bilan après). */
+export type ImportCounts = Record<keyof ImportOptions, number> & { pinned: number }
+
+export type ImportResult = { ok: true; counts: ImportCounts } | { ok: false; error: string }
+
 export interface UiApi {
   dispatch(action: BrowserAction | OverlayAction | LittleAction): Promise<void>
   getState(): Promise<UiState>
@@ -210,4 +238,8 @@ export interface UiApi {
   searchHistory(query: string): Promise<HistoryItem[]>
   commands(): Promise<CommandInfo[]>
   onLittle(listener: (state: LittleState) => void): () => void
+  importSources(): Promise<ImportSource[]>
+  /** Ce que contient le navigateur source, sans rien importer. */
+  importPreview(source: ImportSourceId): Promise<ImportResult>
+  runImport(source: ImportSourceId, options: ImportOptions): Promise<ImportResult>
 }

@@ -1,8 +1,9 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, session, type WebContents } from 'electron'
-import type { BrowserAction, OverlayAction } from '../shared/ipc'
+import { BrowserWindow, nativeImage, session, type WebContents } from 'electron'
+import type { BrowserAction, ImportOptions, ImportResult, ImportSource, ImportSourceId, OverlayAction, UiEvent } from '../shared/ipc'
 import { archiveTab, getSpace, type Id, type LinkDestination, type PersistedState, type TabLocation, type TabRecord, tabsToArchive } from '../shared/model'
-import { hasArcData } from './arcImport'
+import { hasArcData, previewArcImport, readArcData } from './arcImport'
 import { Browser } from './Browser'
 import { installChromeIdentity } from './chromeIdentity'
 import { commandInfos } from './commands'
@@ -17,6 +18,7 @@ import { StateStore } from './store'
 
 const ARCHIVE_CHECK_MS = 5 * 60 * 1000
 const MAX_CLOSED = 30
+const ARC_APP = '/Applications/Arc.app'
 
 export interface ClosedTab {
   record: TabRecord
@@ -68,7 +70,7 @@ export class App {
     this.rebuildMenu()
     const browser = this.newWindow({ spaceId: this.state.activeSpaceId })
     await browser.restore()
-    if (!this.state.settings.arcImport && hasArcData()) setTimeout(() => void browser.importFromArc(true), 800)
+    if (!this.state.settings.arcImport && hasArcData()) setTimeout(() => void browser.offerArcImport(), 800)
     return browser
   }
 
@@ -239,8 +241,10 @@ export class App {
 
   // ── Réglages ────────────────────────────────────────────────────────────
 
-  openSettings(): void {
+  /** Ouvre les réglages, éventuellement sur une section (« import »…). */
+  openSettings(section?: string): void {
     if (this.settingsWindow && !this.settingsWindow.isDestroyed()) {
+      if (section) this.settingsWindow.webContents.send('ui:event', { type: 'settings-section', section } satisfies UiEvent)
       this.settingsWindow.show()
       this.settingsWindow.focus()
       return
@@ -258,7 +262,7 @@ export class App {
       show: false,
       webPreferences: { preload: join(__dirname, '../preload/ui.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
     })
-    loadUi(win.webContents, 'settings')
+    loadUi(win.webContents, 'settings', section ? { section } : {})
     win.once('ready-to-show', () => win.show())
     win.on('closed', () => {
       this.settingsWindow = null
@@ -272,6 +276,28 @@ export class App {
 
   commands() {
     return commandInfos()
+  }
+
+  // ── Import depuis un autre navigateur ───────────────────────────────────
+
+  async importSources(): Promise<ImportSource[]> {
+    // Pas app.getFileIcon : il fait planter Electron 45 (SIGTRAP) sur macOS. La vignette Quick Look d'une app est son icône.
+    const icon = async (path: string) => (existsSync(path) ? (await nativeImage.createThumbnailFromPath(path, { width: 112, height: 112 })).toDataURL() : undefined)
+    return [{ id: 'arc', name: 'Arc', available: hasArcData(), icon: await icon(ARC_APP).catch(() => undefined) }]
+  }
+
+  importPreview(source: ImportSourceId): ImportResult {
+    if (source !== 'arc' || !hasArcData()) return { ok: false, error: "Aucune donnée d'Arc trouvée sur ce Mac." }
+    try {
+      return { ok: true, counts: previewArcImport(this.state, readArcData()) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+
+  runImport(source: ImportSourceId, options: ImportOptions): Promise<ImportResult> {
+    if (source !== 'arc') return Promise.resolve({ ok: false, error: 'Navigateur non pris en charge.' })
+    return (this.mainWindowIfAny() ?? this.newWindow()).runArcImport(options)
   }
 
   /** Actions venues de la fenêtre de réglages : appliquées via la fenêtre principale. */

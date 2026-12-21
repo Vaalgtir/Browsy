@@ -149,6 +149,25 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       const { BrowserWindow } = await import('electron')
       const win = BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Réglages' || w.webContents.getURL().includes('view=settings'))
       if (win) await shot(win.webContents, name)
+    } else if (name === 'import') {
+      // Réglages > Importer : étape 1 (navigateur), puis étape 2 (données).
+      app.openSettings('import')
+      await delay(2500)
+      const { BrowserWindow } = await import('electron')
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=settings'))
+      if (win) {
+        await shot(win.webContents, 'import-source')
+        await win.webContents.executeJavaScript("document.querySelector('.import-primary')?.click()")
+        await delay(1500)
+        await shot(win.webContents, 'import-data')
+        // L'import lui-même modifie l'état : seulement avec un dossier de données jetable.
+        if (process.env.BROWSY_USER_DATA) {
+          await win.webContents.executeJavaScript("document.querySelector('.import-primary')?.click()")
+          await delay(8000)
+          await shot(win.webContents, 'import-done')
+          await shot(browser.win.webContents, 'import-sidebar')
+        }
+      }
     } else if (name === 'private') {
       const priv = app.newWindow({ private: true })
       await delay(2500)
