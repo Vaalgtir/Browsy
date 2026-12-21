@@ -280,7 +280,9 @@ html[data-view='sidebar']::before,
   flex-shrink: 0;
 }
 
-.sidebar[data-position='right']:not([data-floating]) .traffic-lights {
+.sidebar[data-position='right']:not([data-floating]) .traffic-lights,
+.sidebar[data-fullscreen] .traffic-lights {
+  /* En plein écran, macOS retire les feux : le bouton de sidebar reprend leur place. */
   width: 0;
 }
 
