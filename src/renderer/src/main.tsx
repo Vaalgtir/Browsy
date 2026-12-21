@@ -2,6 +2,7 @@ import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { StatusView, ToastView } from './Bubbles'
 import { Little } from './Little'
+import { Onboarding } from './Onboarding'
 import { Overlay } from './Overlay'
 import { Settings } from './Settings'
 import { Sidebar } from './Sidebar'
@@ -10,7 +11,8 @@ import './styles.css'
 /**
  * La même page sert toutes les vues de l'interface, choisie par `?view=` :
  * sidebar (fenêtre, avec la carte de contenu), sidebar flottante, overlay
- * (Command bar, recherche, contrôles du site), notification, URL survolée.
+ * (Command bar, recherche, contrôles du site), notification, URL survolée,
+ * réglages, mini-fenêtre, onboarding.
  */
 const params = new URLSearchParams(location.search)
 const view = params.get('view') ?? 'sidebar'
@@ -24,6 +26,7 @@ const views: Record<string, ReactNode> = {
   status: <StatusView />,
   settings: <Settings />,
   little: <Little />,
+  onboarding: <Onboarding />,
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode>{views[view] ?? null}</StrictMode>)

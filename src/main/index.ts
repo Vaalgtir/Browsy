@@ -52,12 +52,12 @@ function registerIpc(): void {
     if (!browsy) return
     const little = [...browsy.littles].find((l) => l.owns(e.sender))
     if (little) return little.dispatch(action as LittleAction)
-    if (browsy.isSettingsWindow(e.sender)) return browsy.dispatchFromSettings(action as BrowserAction)
+    if (browsy.isAuxiliaryWindow(e.sender)) return browsy.dispatchFromSettings(action as BrowserAction)
     return windowOf(e.sender)?.dispatch(action, e.sender)
   })
   ipcMain.handle('ui:get-state', (e) => {
     if (!browsy) return null
-    if (browsy.isSettingsWindow(e.sender)) return browsy.mainWindow().uiState()
+    if (browsy.isAuxiliaryWindow(e.sender)) return browsy.mainWindow().uiState()
     return windowOf(e.sender)?.uiState() ?? null
   })
   ipcMain.handle('ui:get-overlay', (e) => windowOf(e.sender)?.overlayState() ?? { kind: 'hidden' })
@@ -68,6 +68,7 @@ function registerIpc(): void {
   ipcMain.handle('ui:import-preview', (_e, source: ImportSourceId) => browsy?.importPreview(source))
   ipcMain.handle('ui:import-run', (_e, source: ImportSourceId, options: ImportOptions) => browsy?.runImport(source, options))
   ipcMain.handle('ui:reset', () => browsy?.confirmReset() ?? false)
+  ipcMain.handle('ui:onboarding-close', (_e, decline: boolean) => browsy?.closeOnboarding(decline))
 }
 
 app.whenReady().then(async () => {
