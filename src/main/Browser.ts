@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, dialog, net, type WebContents } from 'electron'
+import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, dialog, net, screen, type WebContents } from 'electron'
 import type { BrowserAction, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
 import { CARD_INSET, peekBounds, type Rect } from '../shared/layout'
 import {
@@ -41,6 +41,7 @@ import { Overlay } from './Overlay'
 import { permissionsFor, setPermission } from './permissions'
 import { extensionsPathOf, partitionOf, type ProfileContext } from './profiles'
 import { TabViews } from './TabViews'
+import { adoptRestorableWindow } from './windowRestoration'
 
 const TOAST_MS = 1800
 const TOAST_SIZE = { width: 300, height: 76 }
@@ -63,6 +64,12 @@ const TOGGLE_MEDIA = `(() => {
   return false
 })()`
 
+/** Le haut de la fenêtre (sa barre de titre) tombe sur un écran branché. */
+function isOnScreen(rect: Rect): boolean {
+  const x = rect.x + rect.width / 2
+  return screen.getAllDisplays().some(({ workArea: a }) => x >= a.x && x < a.x + a.width && rect.y >= a.y && rect.y < a.y + a.height)
+}
+
 export interface BrowserOptions {
   private: boolean
   privateIndex: number
@@ -73,6 +80,8 @@ export interface BrowserOptions {
 export class Browser {
   readonly win: BrowserWindow
   readonly isPrivate: boolean
+  /** Fenêtre principale : sa position, sa taille et son plein écran sont retrouvés au lancement. */
+  readonly persistsState: boolean
   spaceId: Id
   private readonly ownState: PersistedState | null
   private readonly privateProfile: ProfileContext | null
@@ -120,6 +129,8 @@ export class Browser {
     }
     this.spaceId = (options.spaceId && getSpace(this.state, options.spaceId) ? options.spaceId : this.state.spaces[0].id) as Id
 
+    // Une seule fenêtre à la fois est restaurée par macOS (identifiant de restauration unique).
+    this.persistsState = !this.isPrivate && ![...app.windows].some((b) => b.persistsState)
     const offset = app.windowCount * 24
     this.win = new BrowserWindow({
       width: 1400,
@@ -136,6 +147,11 @@ export class Browser {
       show: false,
       webPreferences: { preload: join(__dirname, '../preload/ui.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
     })
+    if (this.persistsState) {
+      // Comme Arc : macOS rend la fenêtre principale dans son espace de bureau (plein écran compris).
+      adoptRestorableWindow(this.win, 'browsy-main')
+      this.restorePlacement()
+    }
     this.views = new TabViews(this.win, {
       onRecordChange: (id, patch) => this.updateRecord(id, patch),
       onVisit: (_id, url, title) => !this.isPrivate && app.history.recordVisit(url, title),
@@ -174,9 +190,31 @@ export class Browser {
       this.closePeek()
       this.views.destroyAll()
     })
-    this.win.once('ready-to-show', () => this.win.show())
+    if (this.persistsState) {
+      this.win.on('close', () => {
+        app.state.mainWindow = { fullscreen: this.win.isFullScreen(), bounds: this.win.getNormalBounds() }
+        // Écriture immédiate : en quittant (Cmd+Q), before-quit a déjà sauvegardé avant cette fermeture.
+        app.store.saveNow(app.state)
+      })
+    }
+    this.win.once('ready-to-show', () => {
+      this.win.show()
+      // Repli si macOS n'a pas restauré le plein écran : il revient alors en fin de bureaux.
+      if (this.persistsState && app.state.mainWindow?.fullscreen && !this.win.isFullScreen()) this.win.setFullScreen(true)
+    })
     loadUi(this.win.webContents, 'sidebar')
     this.updateChrome()
+  }
+
+  /**
+   * Taille et position enregistrées par Browsy, celles que macOS restaure n'étant pas fiables
+   * (largeur par défaut). En plein écran, elles s'appliquent à la sortie du plein écran.
+   */
+  private restorePlacement(): void {
+    const bounds = this.app.state.mainWindow?.bounds
+    if (!bounds || !isOnScreen(bounds)) return
+    if (this.win.isFullScreen()) this.win.once('leave-full-screen', () => this.win.setBounds(bounds))
+    else this.win.setBounds(bounds)
   }
 
   /** Réaffiche l'onglet actif du Space (au lancement). */

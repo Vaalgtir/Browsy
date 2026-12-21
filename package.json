@@ -7,12 +7,13 @@
   "scripts": {
     "dev": "env -u ELECTRON_RUN_AS_NODE electron-vite dev",
     "build": "electron-vite build",
+    "build:native": "node-gyp rebuild --directory native/window-restoration",
     "start": "env -u ELECTRON_RUN_AS_NODE electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "postinstall": "patch-package && install-electron",
+    "postinstall": "patch-package && install-electron && npm run build:native",
     "dev:arc": "env -u ELECTRON_RUN_AS_NODE BROWSY_ARC_EXTENSIONS=1 electron-vite dev",
     "test": "vitest run",
-    "package": "electron-vite build && electron-builder --mac --dir",
+    "package": "npm run build:native && electron-vite build && electron-builder --mac --dir",
     "install-app": "npm run package && scripts/install-app.sh",
     "upgrade": "scripts/upgrade.sh"
   },
@@ -24,6 +25,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "node-gyp": "^12.4.0",
     "patch-package": "^8.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
@@ -45,6 +47,12 @@
     "files": [
       "out/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "native/window-restoration/build/Release/window_restoration.node",
+        "to": "window_restoration.node"
+      }
     ],
     "mac": {
       "target": [
