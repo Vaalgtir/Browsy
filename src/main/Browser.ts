@@ -33,12 +33,13 @@ import {
 } from '../shared/model'
 import { SEARCH_ENGINES, hostOf, isDevModeUrl, resolveInput } from '../shared/search'
 import type { App } from './App'
+import { installArcExtensions } from './arcExtensions'
 import { hasArcData, importArc, readArcData } from './arcImport'
 import { COMMANDS } from './commands'
 import { Bubble, FloatingSidebar, FLOATING_MARGIN, loadUi } from './floating'
 import { Overlay } from './Overlay'
 import { permissionsFor, setPermission } from './permissions'
-import { partitionOf, type ProfileContext } from './profiles'
+import { extensionsPathOf, partitionOf, type ProfileContext } from './profiles'
 import { TabViews } from './TabViews'
 
 const TOAST_MS = 1800
@@ -637,8 +638,8 @@ export class Browser {
       type: 'question',
       message: 'Importer tes Spaces depuis Arc ?',
       detail:
-        "Spaces (thèmes et icônes), onglets épinglés, dossiers, Split Views, favoris, extensions épinglées, sites en Developer Mode et règles d'Air Traffic Control. " +
-        "Les données d'Arc ne sont pas modifiées. Les connexions aux sites (cookies) ne sont pas reprises.",
+        "Spaces (thèmes et icônes), onglets épinglés, dossiers, Split Views, favoris, extensions (et leur épinglage), sites en Developer Mode et règles d'Air Traffic Control. " +
+        "Les données d'Arc ne sont pas modifiées. Les connexions aux sites (cookies) et les réglages des extensions ne sont pas repris.",
       buttons: firstLaunch ? ['Importer', 'Plus tard', 'Ne plus demander'] : ['Importer', 'Annuler'],
       defaultId: 0,
       cancelId: 1,
@@ -650,12 +651,13 @@ export class Browser {
     if (response !== 0) return
     try {
       const summary = importArc(this.state, readArcData())
+      const extensions = await installArcExtensions(summary.extensions, extensionsPathOf, async (id) => (await this.app.profile(id)).session)
       await this.selectSpace(this.state.activeSpaceId)
       this.app.rebuildMenu()
       await dialog.showMessageBox(this.win, {
         type: 'info',
         message: 'Import terminé',
-        detail: `${summary.spaces} Spaces, ${summary.pinned} onglets épinglés, ${summary.favorites} favoris, ${summary.devModeHosts} sites en Developer Mode, ${summary.linkRules} règle(s) de liens.`,
+        detail: `${summary.spaces} Spaces, ${summary.pinned} onglets épinglés, ${summary.favorites} favoris, ${summary.devModeHosts} sites en Developer Mode, ${summary.linkRules} règle(s) de liens, ${extensions} extension(s).`,
       })
     } catch (error) {
       await dialog.showMessageBox(this.win, { type: 'error', message: "L'import a échoué", detail: String(error) })

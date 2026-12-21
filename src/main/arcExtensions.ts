@@ -1,7 +1,10 @@
 import { existsSync, readdirSync } from 'node:fs'
+import { cp, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { Session } from 'electron'
+import type { Id } from '../shared/model'
+import type { ArcExtensionInstall } from './arcImport'
 
 const ARC_USER_DATA = join(homedir(), 'Library/Application Support/Arc/User Data')
 
@@ -29,4 +32,39 @@ export async function loadArcExtensions(session: Session): Promise<void> {
       }
     }
   }
+}
+
+/**
+ * Copie les extensions d'Arc dans le dossier d'extensions de leur profil Browsy
+ * (même structure « <id>/<version>/ » que le Web Store), puis les charge dans la session.
+ * Une extension déjà présente dans le profil n'est ni écrasée ni rechargée.
+ * Renvoie le nombre d'extensions ajoutées.
+ */
+export async function installArcExtensions(
+  installs: ArcExtensionInstall[],
+  extensionsPathOf: (profileId: Id) => string,
+  sessionOf: (profileId: Id) => Promise<Session>,
+): Promise<number> {
+  let added = 0
+  for (const ext of installs) {
+    const dest = join(extensionsPathOf(ext.profileId), ext.id)
+    if (existsSync(dest)) continue
+    const versionDir = join(dest, basename(ext.path))
+    try {
+      await cp(ext.path, versionDir, { recursive: true })
+      // La session d'un profil pas encore ouvert charge tout son dossier à sa création.
+      const ses = await sessionOf(ext.profileId)
+      if (!ses.extensions.getExtension(ext.id)) {
+        const loaded = await ses.extensions.loadExtension(versionDir)
+        if (loaded.manifest.manifest_version === 3 && loaded.manifest.background?.service_worker) {
+          await ses.serviceWorkers.startWorkerForScope(`chrome-extension://${loaded.id}`).catch(() => undefined)
+        }
+      }
+      added++
+    } catch (error) {
+      await rm(dest, { recursive: true, force: true })
+      console.warn(`[arc] extension non importée : ${ext.id}`, error)
+    }
+  }
+  return added
 }

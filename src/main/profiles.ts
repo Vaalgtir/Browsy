@@ -20,9 +20,15 @@ export function partitionOf(profileId: Id): string {
   return `persist:profile-${profileId}`
 }
 
+/** Dossier d'extensions d'un profil ; le profil par défaut garde le dossier historique (« Extensions/ »). */
+export function extensionsPathOf(profileId: Id): string {
+  return profileId === DEFAULT_PROFILE_ID
+    ? join(app.getPath('userData'), 'Extensions')
+    : join(app.getPath('userData'), 'Profiles', profileId, 'Extensions')
+}
+
 /**
  * Une session Electron par profil : cookies, stockage et extensions isolés.
- * Le profil par défaut garde le dossier d'extensions historique (« Extensions/ »).
  */
 export class Profiles {
   private readonly contexts = new Map<Id, Promise<ProfileContext>>()
@@ -58,10 +64,7 @@ export class Profiles {
     await installChromeWebStore({
       session: ses,
       allowUnpackedExtensions: true,
-      extensionsPath:
-        profileId === DEFAULT_PROFILE_ID
-          ? join(app.getPath('userData'), 'Extensions')
-          : join(app.getPath('userData'), 'Profiles', profileId, 'Extensions'),
+      extensionsPath: extensionsPathOf(profileId),
     })
     return { id: profileId, session: ses, extensions }
   }

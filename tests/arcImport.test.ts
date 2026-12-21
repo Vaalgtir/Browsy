@@ -61,6 +61,7 @@ const arc: ArcData = {
   },
   devMode: { state: { enabledHosts: ['github.com', 'staging.exemple.fr'] } },
   pinnedExtensions: { Default: ['lastpass'], 'Profile 9': ['ignorée'] },
+  extensions: { Default: [{ id: 'lastpass', path: '/arc/Default/Extensions/lastpass/4.1_0' }], 'Profile 9': [{ id: 'orpheline', path: '/x' }] },
   favicon: (id) => (id === 't1' ? 'data:image/png;base64,AAAA' : undefined),
 }
 
@@ -68,7 +69,14 @@ describe('import Arc', () => {
   it('remplace un état vierge par les Spaces, épinglés, dossiers, splits et favoris', () => {
     const state = createInitialState()
     const summary = importArc(state, arc)
-    expect(summary).toEqual({ spaces: 1, pinned: 4, favorites: 1, devModeHosts: 2, linkRules: 1 })
+    expect(summary).toEqual({
+      spaces: 1,
+      pinned: 4,
+      favorites: 1,
+      devModeHosts: 2,
+      linkRules: 1,
+      extensions: [{ id: 'lastpass', path: '/arc/Default/Extensions/lastpass/4.1_0', profileId: 'default' }],
+    })
 
     const [space] = state.spaces
     expect(space.name).toBe('Travail')

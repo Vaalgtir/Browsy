@@ -50,12 +50,26 @@ interface ArcSpace {
   customInfo?: { windowTheme?: Json; iconType?: Json }
 }
 
+/** Extension Web Store installée dans un profil Arc. */
+export interface ArcExtension {
+  id: string
+  /** Dossier de la version installée (celui qui contient manifest.json). */
+  path: string
+}
+
+/** Extension d'Arc à installer dans un profil Browsy. */
+export interface ArcExtensionInstall extends ArcExtension {
+  profileId: Id
+}
+
 export interface ArcData {
   sidebar: Json
   linkRouting?: Json
   devMode?: { state?: { enabledHosts?: string[] } }
   /** Extensions épinglées dans la barre d'outils, par dossier de profil Chromium (« Default », « Profile 1 »…). */
   pinnedExtensions?: Record<string, string[]>
+  /** Extensions activées, par dossier de profil Chromium. */
+  extensions?: Record<string, ArcExtension[]>
   /** Favicon en cache d'un élément Arc (data URL), si disponible. */
   favicon?: (itemId: string) => string | undefined
 }
@@ -66,6 +80,8 @@ export interface ImportSummary {
   favorites: number
   devModeHosts: number
   linkRules: number
+  /** Extensions à copier dans les profils Browsy (l'import lui-même ne touche pas au disque). */
+  extensions: ArcExtensionInstall[]
 }
 
 export function hasArcData(dir = ARC_DIR): boolean {
@@ -82,16 +98,23 @@ export function readArcData(dir = ARC_DIR): ArcData {
   }
   const faviconDir = join(dir, 'SidebarItemsFaviconCache')
   const pinnedExtensions: Record<string, string[]> = {}
+  const extensions: Record<string, ArcExtension[]> = {}
   const userData = join(dir, 'User Data')
   if (existsSync(userData)) {
     for (const profileDir of readdirSync(userData)) {
       const prefs = read(join('User Data', profileDir, 'Preferences'))
       const pinned = prefs?.extensions?.pinned_extensions
       if (Array.isArray(pinned)) pinnedExtensions[profileDir] = pinned.filter((id: unknown) => typeof id === 'string')
+      const found = readProfileExtensions(join(userData, profileDir), {
+        ...prefs?.extensions?.settings,
+        ...read(join('User Data', profileDir, 'Secure Preferences'))?.extensions?.settings,
+      })
+      if (found.length) extensions[profileDir] = found
     }
   }
   return {
     pinnedExtensions,
+    extensions,
     sidebar: read('StorableSidebar.json'),
     linkRouting: read('StorableLinkRouting.json'),
     devMode: read('StorableDeveloperModeState.json'),
@@ -101,6 +124,30 @@ export function readArcData(dir = ARC_DIR): ArcData {
       return `data:image/png;base64,${readFileSync(file).toString('base64')}`
     },
   }
+}
+
+/**
+ * Extensions du dossier « Extensions » d'un profil Arc (celles du Web Store ; les extensions
+ * internes d'Arc vivent dans l'app). Celles désactivées dans Arc sont ignorées.
+ */
+function readProfileExtensions(profilePath: string, settings: Record<string, Json>): ArcExtension[] {
+  const root = join(profilePath, 'Extensions')
+  if (!existsSync(root)) return []
+  const result: ArcExtension[] = []
+  for (const id of readdirSync(root)) {
+    if (id.startsWith('.')) continue
+    const setting = settings[id]
+    const reasons = setting?.disable_reasons
+    if ((Array.isArray(reasons) && reasons.length) || (typeof reasons === 'number' && reasons) || setting?.state === 0) continue
+    // Version active d'après les préférences, sinon la plus récente sur disque.
+    const declared = typeof setting?.path === 'string' ? join(root, setting.path) : undefined
+    const versions = readdirSync(join(root, id))
+      .filter((v) => existsSync(join(root, id, v, 'manifest.json')))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    const path = declared && existsSync(join(declared, 'manifest.json')) ? declared : versions.length ? join(root, id, versions.at(-1)!) : undefined
+    if (path) result.push({ id, path })
+  }
+  return result
 }
 
 /** Tableau alterné [clé, valeur, clé, valeur…] → paires. */
@@ -214,7 +261,7 @@ export function importArc(state: PersistedState, data: ArcData, now = Date.now()
   if (!container) throw new Error("Données d'Arc introuvables ou dans un format inconnu.")
   const items = new Map(objects<ArcItem>(container.items as unknown[]).map((item) => [item.id, item]))
   const arcSpaces = objects<ArcSpace>(container.spaces as unknown[])
-  const summary: ImportSummary = { spaces: 0, pinned: 0, favorites: 0, devModeHosts: 0, linkRules: 0 }
+  const summary: ImportSummary = { spaces: 0, pinned: 0, favorites: 0, devModeHosts: 0, linkRules: 0, extensions: [] }
 
   // Profils : « default » → profil par défaut de Browsy ; les profils Arc personnalisés → nouveaux profils.
   const profileIds = new Map<string, Id>()
@@ -336,9 +383,14 @@ export function importArc(state: PersistedState, data: ArcData, now = Date.now()
   summary.linkRules = rules.length
   if (fallback) state.settings.defaultLinkDestination = fallback
 
-  // Extensions épinglées : « Default » → profil par défaut, les autres → profils importés.
+  // Extensions : « Default » → profil par défaut, les autres → profils importés.
+  const browsyProfile = (profileDir: string) => (profileDir === 'Default' ? DEFAULT_PROFILE_ID : profileIds.get(profileDir))
+  for (const [profileDir, extensions] of Object.entries(data.extensions ?? {})) {
+    const profileId = browsyProfile(profileDir)
+    if (profileId) summary.extensions.push(...extensions.map((ext) => ({ ...ext, profileId })))
+  }
   for (const [profileDir, ids] of Object.entries(data.pinnedExtensions ?? {})) {
-    const profileId = profileDir === 'Default' ? DEFAULT_PROFILE_ID : profileIds.get(profileDir)
+    const profileId = browsyProfile(profileDir)
     if (profileId && !state.settings.pinnedExtensions[profileId]) state.settings.pinnedExtensions[profileId] = ids
   }
 

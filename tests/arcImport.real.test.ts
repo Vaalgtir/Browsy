@@ -11,5 +11,6 @@ describe.runIf(hasArcData())('import Arc (données réelles, à blanc)', () => {
     expect(withFavicon).toBeGreaterThan(0)
     expect(tabIdsIn(state.spaces[0].pinned).length).toBeGreaterThanOrEqual(0)
     expect(summary.spaces).toBeGreaterThan(0)
+    for (const ext of summary.extensions) expect(ext.path).toContain(ext.id)
   })
 })
