@@ -3002,6 +3002,32 @@ html[data-view='settings'] {
   }
 }
 
+/* ── Réglages > Réinitialiser (même scène que l'import) ───────────────── */
+
+.reset-stage {
+  justify-content: center;
+}
+
+.reset-list {
+  margin: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.reset-item {
+  padding: 8px 14px;
+}
+
+.import-option.reset-item + .reset-item::before {
+  left: 14px;
+}
+
+.import-primary.reset-danger {
+  background: var(--danger);
+  color: #ffffff;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
 /* ── Mini-fenêtre (Little Arc) ────────────────────────────────────────── */
 
 html[data-view='little'] {

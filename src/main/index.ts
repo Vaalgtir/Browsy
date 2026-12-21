@@ -9,6 +9,7 @@ import { CHROME_USER_AGENT } from './chromeIdentity'
 import { attachDevProbe } from './devProbe'
 import { runScenarios } from './devScenario'
 import { partitionOf } from './profiles'
+import { applyPendingReset } from './reset'
 
 app.setName('Browsy')
 app.userAgentFallback = CHROME_USER_AGENT
@@ -28,6 +29,8 @@ app.commandLine.appendSwitch('disable-features', 'FedCm')
 
 // Une seule instance : un lien ouvert depuis une autre app arrive dans l'instance existante.
 if (!app.requestSingleInstanceLock()) app.quit()
+// Réinitialisation demandée avant la relance : après le verrou (une seule instance efface), avant toute lecture.
+else applyPendingReset()
 
 let browsy: App | null = null
 /** Liens reçus avant que l'application soit prête (lancement via un lien). */
@@ -64,6 +67,7 @@ function registerIpc(): void {
   ipcMain.handle('ui:import-sources', () => browsy?.importSources() ?? [])
   ipcMain.handle('ui:import-preview', (_e, source: ImportSourceId) => browsy?.importPreview(source))
   ipcMain.handle('ui:import-run', (_e, source: ImportSourceId, options: ImportOptions) => browsy?.runImport(source, options))
+  ipcMain.handle('ui:reset', () => browsy?.confirmReset() ?? false)
 }
 
 app.whenReady().then(async () => {
