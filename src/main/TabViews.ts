@@ -144,15 +144,18 @@ export class TabViews {
       for (const id of [...this.views.keys()]) this.destroy(id)
       return
     }
-    for (const entry of this.views.values()) {
-      if (entry.view.webContents.isDestroyed()) continue
-      entry.profile.extensions?.removeTab(entry.view.webContents)
-      entry.view.webContents.close()
-    }
+    // On vide d'abord : removeTab rappelle App.removeTab → closeTab, qui ne doit plus retrouver ces onglets
+    // (sinon il touche à la fenêtre détruite et retire les onglets du jour de l'état).
+    const entries = [...this.views.values()]
     this.views.clear()
     this.consoleCounts.clear()
     this.shownIds = []
     this.focusedId = null
+    for (const entry of entries) {
+      if (entry.view.webContents.isDestroyed()) continue
+      entry.profile.extensions?.removeTab(entry.view.webContents)
+      entry.view.webContents.close()
+    }
   }
 
   /** Affiche un onglet, ou plusieurs côte à côte (Split View), et donne le focus à `focusId`. */
