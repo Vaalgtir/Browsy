@@ -6,6 +6,17 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Modifications
+
+- Icônes d'action plus grandes (barre du haut, sidebar, réglages) et zones de clic élargies, à l'échelle de macOS ; les favicons gardent leur taille.
+- Icônes de dossier redessinées façon Arc, avec une variante ouverte quand le dossier est déplié.
+- Police des raccourcis (Réglages › Raccourcis) un peu plus épaisse.
+
+### Corrections
+
+- En plein écran, le bouton de sidebar se cale à gauche au lieu de laisser la place des boutons de fenêtre.
+- Quitter avec ⌘Q n'affiche plus d'erreur « Object has been destroyed ».
+
 ## [0.1.0] — 2026-12-21
 
 Première version téléchargeable.
