@@ -16,6 +16,8 @@ export interface TabViewEvents {
   /** Survol d'un lien dans la page (chaîne vide : plus de survol). */
   onHoverLink(id: Id, url: string): void
   onFocusTab(id: Id): void
+  /** Une page entre en plein écran (vidéo…) ou en sort. */
+  onPageFullscreen(id: Id, fullscreen: boolean): void
   searchUrl(query: string): string
   /** Lien d'un onglet épinglé ou favori vers un autre site : ouvert dans Peek plutôt que dans l'onglet. */
   shouldPeek(id: Id, url: string): boolean
@@ -52,6 +54,8 @@ export class TabViews {
   private shownIds: Id[] = []
   private shownSizes: number[] = []
   private focusedId: Id | null = null
+  /** Onglet dont la page est en plein écran (API Fullscreen) : il couvre toute la fenêtre. */
+  private fullscreenId: Id | null = null
   private layoutInput: Omit<LayoutInput, 'width' | 'height'> = {
     sidebarVisible: true,
     sidebarWidth: 260,
@@ -77,6 +81,11 @@ export class TabViews {
 
   get shown(): Id[] {
     return this.shownIds
+  }
+
+  /** Une page affichée est-elle en plein écran ? */
+  get pageFullscreen(): boolean {
+    return !!this.fullscreenId && this.shownIds.includes(this.fullscreenId)
   }
 
   ids(): Id[] {
@@ -172,6 +181,14 @@ export class TabViews {
       if (!this.shownIds.includes(id)) this.win.contentView.addChildView(this.views.get(id)!.view, i)
     })
     this.shownIds = visible
+    // L'onglet en plein écran n'est plus affiché : on sort du plein écran de la page.
+    if (this.fullscreenId && !visible.includes(this.fullscreenId)) {
+      const left = this.fullscreenId
+      const wc = this.views.get(left)?.view.webContents
+      this.fullscreenId = null
+      if (wc && !wc.isDestroyed()) void wc.executeJavaScript('document.fullscreenElement && document.exitFullscreen()', true).catch(() => {})
+      this.events.onPageFullscreen(left, false)
+    }
     this.shownSizes = sizes.length === visible.length ? sizes : visible.map(() => 1 / Math.max(1, visible.length))
     this.focusedId = focusId && visible.includes(focusId) ? focusId : (visible[0] ?? null)
     if (this.focusedId) {
@@ -211,12 +228,31 @@ export class TabViews {
   layout(): void {
     const { page, radius } = this.currentLayout()
     const panes = splitPanes(page, this.shownSizes)
+    const [width, height] = this.win.getContentSize()
     this.shownIds.forEach((id, i) => {
       const view = this.views.get(id)?.view
       if (!view) return
-      view.setBorderRadius(radius)
-      view.setBounds(roundRect(panes[i] ?? page))
+      // Page en plein écran : toute la fenêtre, par-dessus la sidebar et les autres panneaux.
+      const full = id === this.fullscreenId
+      view.setBorderRadius(full ? 0 : radius)
+      view.setBounds(full ? { x: 0, y: 0, width, height } : roundRect(panes[i] ?? page))
     })
+  }
+
+  private setPageFullscreen(id: Id, fullscreen: boolean): void {
+    if (fullscreen === (this.fullscreenId === id)) return
+    if (!fullscreen && this.fullscreenId !== id) return
+    this.fullscreenId = fullscreen ? id : null
+    const entry = this.views.get(id)
+    const index = this.shownIds.indexOf(id)
+    if (entry && index >= 0) {
+      // Au premier plan pendant le plein écran, puis de retour à sa place sous l'overlay.
+      this.win.contentView.removeChildView(entry.view)
+      if (fullscreen) this.win.contentView.addChildView(entry.view)
+      else this.win.contentView.addChildView(entry.view, index)
+    }
+    this.layout()
+    this.events.onPageFullscreen(id, fullscreen)
   }
 
   live(): Record<Id, LiveTab> {
@@ -279,6 +315,8 @@ export class TabViews {
     wc.on('found-in-page', (_e, result) => ev().onFoundInPage(id, result.matches, result.activeMatchOrdinal))
     wc.on('update-target-url', (_e, url) => ev().onHoverLink(id, url))
     wc.on('focus', () => ev().onFocusTab(id))
+    wc.on('enter-html-full-screen', () => owner().setPageFullscreen(id, true))
+    wc.on('leave-html-full-screen', () => owner().setPageFullscreen(id, false))
     wc.on('destroyed', () => {
       const current = owner()
       if (current.views.get(id) === entry) {

@@ -17,6 +17,7 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 - En plein écran, le bouton de sidebar se cale à gauche au lieu de laisser la place des boutons de fenêtre.
 - Quitter avec ⌘Q n'affiche plus d'erreur « Object has been destroyed ».
+- Une vidéo en plein écran (touche F sur YouTube…) occupe toute la fenêtre : la sidebar et les boutons de fenêtre disparaissent, que la sidebar soit masquée ou non.
 
 ## [0.1.0] — 2026-12-21
 

@@ -175,6 +175,7 @@ export class Browser {
       onClosedByPage: (id) => this.closeTab(id),
       onHoverLink: (_id, url) => this.showStatus(url),
       onFocusTab: (id) => this.focusPane(id),
+      onPageFullscreen: () => this.updateChrome(),
       searchUrl: (q) => SEARCH_ENGINES[this.state.settings.searchEngine].url(q),
       shouldPeek: (id, url) => this.shouldPeek(id, url),
       onPeek: (id, url) => void this.openPeek(url, id),
@@ -404,9 +405,11 @@ export class Browser {
     const fullscreen = this.win.isFullScreen()
     this.devBar = this.devModeActive()
     this.views.setLayout({ sidebarVisible: this.sidebarVisible, sidebarWidth, position: sidebarPosition, fullscreen, devBar: this.devBar })
-    this.floating.setEnabled(!this.sidebarVisible)
+    // Vidéo en plein écran : ni sidebar flottante ni feux tricolores, quel que soit le réglage de la sidebar.
+    const pageFullscreen = this.views.pageFullscreen
+    this.floating.setEnabled(!this.sidebarVisible && !pageFullscreen)
     // Feux tricolores : avec la sidebar (fixe ou flottante), comme dans Arc.
-    this.win.setWindowButtonVisibility(this.sidebarVisible || this.floating.isShown)
+    this.win.setWindowButtonVisibility(!pageFullscreen && (this.sidebarVisible || this.floating.isShown))
     this.win.setWindowButtonPosition(this.floating.isShown && sidebarPosition === 'left' ? { x: 16 + FLOATING_MARGIN, y: 17 + CARD_INSET } : { x: 16, y: 17 })
     this.overlay.layout()
     this.layoutPeek()
