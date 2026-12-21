@@ -48,7 +48,7 @@ const TOAST_MS = 1800
 const TOAST_SIZE = { width: 300, height: 76 }
 /** ⌘⇧C répété pendant que « Lien copié » est affiché : la notification devient un QR code, plus durable. */
 const QR_TOAST_MS = 10_000
-const QR_TOAST_SIZE = { width: 300, height: 316 }
+const QR_TOAST_SIZE = { width: 320, height: 348 }
 const STATUS_SIZE = { width: 520, height: 34 }
 const COLOR_NAMES = ['Bleuet', 'Lilas', 'Rose', 'Pêche', 'Citron', 'Pistache', 'Menthe', 'Ciel', 'Gris', 'Ardoise']
 
@@ -405,12 +405,15 @@ export class Browser {
     if (wc.isLoading()) wc.once('did-finish-load', send)
     else send()
     if (this.toastTimer) clearTimeout(this.toastTimer)
-    this.toastTimer = setTimeout(() => {
-      this.copiedUrlShown = null
-      wc.send('ui:toast', null)
-      // Laisse l'animation de sortie se jouer avant de retirer la vue.
-      this.toastTimer = setTimeout(() => this.toastBubble.hide(), 200)
-    }, qr ? QR_TOAST_MS : TOAST_MS)
+    this.toastTimer = setTimeout(() => this.hideToast(), qr ? QR_TOAST_MS : TOAST_MS)
+  }
+
+  hideToast(): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer)
+    this.copiedUrlShown = null
+    this.toastBubble.view.webContents.send('ui:toast', null)
+    // Laisse l'animation de sortie se jouer avant de retirer la vue.
+    this.toastTimer = setTimeout(() => this.toastBubble.hide(), 200)
   }
 
   private showStatus(url: string): void {
@@ -999,6 +1002,9 @@ export class Browser {
         break
       case 'tab.copyUrl':
         this.copyUrl(action.id ?? this.activeTabId, action.markdown)
+        break
+      case 'toast.dismiss':
+        this.hideToast()
         break
       case 'tab.devtools':
         this.views.get(action.id)?.webContents.openDevTools()
