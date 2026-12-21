@@ -26,6 +26,7 @@ import {
   tabIdsIn,
   tabTitle,
   visibleTabOrder,
+  recentTabOrder,
   type Id,
   type PersistedState,
   type Space,
@@ -116,6 +117,8 @@ export class Browser {
   private toastSize = TOAST_SIZE
   /** URL de la notification « Lien copié » encore affichée (pour reconnaître un second ⌘⇧C). */
   private copiedUrlShown: string | null = null
+  /** Parcours ⌃Tab en cours : liste figée au premier appui, position, horodatages d'origine. */
+  private tabCycle: { order: Id[]; index: number; saved: Map<Id, number> } | null = null
   /** Bouton « Contrôles du site » (coordonnées de la fenêtre) : ancre du menu et des popups d'extensions. */
   private siteControlsAnchor: Rect = { x: 200, y: 50, width: 28, height: 28 }
   /** Onglets qui ont joué un média dans cette session (contrôles dans la sidebar). */
@@ -214,6 +217,7 @@ export class Browser {
     this.win.on('enter-full-screen', () => this.updateChrome())
     this.win.on('leave-full-screen', () => this.updateChrome())
     this.win.on('resize', () => this.layoutPeek())
+    this.win.on('blur', () => this.endTabCycle())
     this.win.on('closed', () => {
       this.floating.setEnabled(false)
       this.closePeek()
@@ -638,11 +642,48 @@ export class Browser {
     if (id) void this.selectTab(id)
   }
 
-  selectRelativeTab(delta: number): void {
+  /** ⌥⌘↓ / ⌥⌘↑ : onglet voisin dans l'ordre de la sidebar. */
+  selectAdjacentTab(delta: number): void {
     const order = visibleTabOrder(this.state, this.spaceId)
     if (!order.length) return
     const i = this.activeTabId ? order.indexOf(this.activeTabId) : -1
     void this.selectTab(order[(i + delta + order.length) % order.length])
+  }
+
+  /**
+   * ⌃Tab / ⌃⇧Tab : parcourt les onglets du plus récemment utilisé au plus ancien. Tant que ⌃ reste
+   * enfoncé, chaque appui avance dans la liste figée au premier appui ; au relâchement, seul
+   * l'onglet d'arrivée remonte en tête (les onglets traversés gardent leur rang).
+   */
+  selectRelativeTab(delta: number): void {
+    if (!this.tabCycle) {
+      const order = recentTabOrder(this.state, this.spaceId)
+      if (order.length < 2) return
+      const current = this.activeTabId ? order.indexOf(splitMembers(this.state, this.activeTabId).tabs.find((id) => order.includes(id)) ?? '') : -1
+      // L'onglet actif en tête, même si son horodatage a été dépassé (ex. clic dans un autre panneau du split).
+      if (current > 0) order.unshift(...order.splice(current, 1))
+      this.tabCycle = { order, index: current === -1 ? -1 : 0, saved: new Map(order.map((id) => [id, this.state.tabs[id].lastActiveAt])) }
+    }
+    const cycle = this.tabCycle
+    const live = cycle.order.filter((id) => this.state.tabs[id])
+    if (!live.length) return this.endTabCycle()
+    cycle.order = live
+    const from = cycle.index === -1 && delta > 0 ? -1 : Math.max(cycle.index, 0)
+    cycle.index = (((from + delta) % live.length) + live.length) % live.length
+    void this.selectTab(live[cycle.index])
+  }
+
+  /** Fin du parcours ⌃Tab (⌃ relâché, fenêtre quittée) : rend leur rang aux onglets traversés. */
+  endTabCycle(): void {
+    const cycle = this.tabCycle
+    if (!cycle) return
+    this.tabCycle = null
+    const landed = cycle.order[cycle.index]
+    for (const [id, at] of cycle.saved) {
+      const tab = this.state.tabs[id]
+      if (tab && id !== landed) tab.lastActiveAt = at
+    }
+    this.changed()
   }
 
   togglePinActive(): void {

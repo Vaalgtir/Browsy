@@ -127,8 +127,10 @@ export const COMMANDS: Command[] = [
   { id: 'tab.pin', label: 'Épingler / désépingler', menu: 'Onglets', accelerator: 'CmdOrCtrl+D', run: (b) => b.togglePinActive() },
   { id: 'tab.split', label: 'Split View', menu: 'Onglets', accelerator: 'Ctrl+Shift+=', run: (b) => b.splitActiveWithNext() },
   { id: 'today.clear', label: "Effacer les onglets du jour", menu: 'Onglets', run: (b) => b.dispatch({ type: 'today.clear', spaceId: b.activeSpaceId }) },
-  { id: 'tab.next', label: 'Onglet suivant', menu: 'Onglets', accelerator: 'Ctrl+Tab', aliases: ['Alt+CmdOrCtrl+Down'], separator: true, palette: false, run: (b) => b.selectRelativeTab(1) },
-  { id: 'tab.previous', label: 'Onglet précédent', menu: 'Onglets', accelerator: 'Ctrl+Shift+Tab', aliases: ['Alt+CmdOrCtrl+Up'], palette: false, run: (b) => b.selectRelativeTab(-1) },
+  { id: 'tab.next', label: 'Onglet utilisé précédemment', menu: 'Onglets', accelerator: 'Ctrl+Tab', separator: true, palette: false, run: (b) => b.selectRelativeTab(1) },
+  { id: 'tab.previous', label: 'Onglet utilisé ensuite', menu: 'Onglets', accelerator: 'Ctrl+Shift+Tab', palette: false, run: (b) => b.selectRelativeTab(-1) },
+  { id: 'tab.down', label: 'Onglet suivant dans la sidebar', menu: 'Onglets', accelerator: 'Alt+CmdOrCtrl+Down', palette: false, run: (b) => b.selectAdjacentTab(1) },
+  { id: 'tab.up', label: 'Onglet précédent dans la sidebar', menu: 'Onglets', accelerator: 'Alt+CmdOrCtrl+Up', palette: false, run: (b) => b.selectAdjacentTab(-1) },
   ...numbered('CmdOrCtrl', 'tab'),
 
   // Spaces

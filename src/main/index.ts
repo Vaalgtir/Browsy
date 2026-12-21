@@ -42,6 +42,14 @@ app.on('open-url', (event, url) => {
   else pendingUrls.push(url)
 })
 
+// ⌃Tab parcourt les onglets tant que ⌃ reste enfoncé : son relâchement, où qu'il ait lieu
+// (page, interface, overlay), clôt le parcours.
+app.on('web-contents-created', (_event, wc) => {
+  wc.on('before-input-event', (_e, input) => {
+    if (input.type === 'keyUp' && input.key === 'Control') for (const browser of browsy?.windows ?? []) browser.endTabCycle()
+  })
+})
+
 /** Fenêtre à qui s'adresse un message de l'UI. */
 function windowOf(sender: WebContents): Browser | undefined {
   return browsy?.windowFor(sender)

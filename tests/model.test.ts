@@ -18,6 +18,7 @@ import {
   removeTab,
   tabsToArchive,
   visibleTabOrder,
+  recentTabOrder,
   type TabRecord,
 } from '../src/shared/model'
 
@@ -60,6 +61,17 @@ describe('modèle de la sidebar', () => {
     moveTab(state, 'a', { section: 'favorites', spaceId })
     expect(visibleTabOrder(state, other.id)).toEqual(['a'])
     expect(visibleTabOrder(state, spaceId)).toEqual(['a', 'b'])
+  })
+
+  it('⌃Tab : ordre du plus récemment utilisé, dossiers fermés compris, un Split View compté une fois', () => {
+    const state = createInitialState()
+    const spaceId = state.activeSpaceId
+    for (const [id, at] of [['a', 1], ['b', 5], ['c', 3], ['d', 4], ['e', 2]] as const) addTab(state, tab(id, at), spaceId)
+    const folder = createFolder(state, spaceId)!
+    moveTab(state, 'e', { section: 'pinned', spaceId, folderId: folder.id })
+    moveTab(state, 'a', { section: 'favorites', spaceId })
+    createSplit(state, ['c', 'd'])
+    expect(recentTabOrder(state, spaceId)).toEqual(['b', 'd', 'e', 'a'])
   })
 
   it('range un onglet dans un dossier, et supprimer le dossier garde ses onglets', () => {
