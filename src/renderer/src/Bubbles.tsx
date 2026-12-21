@@ -16,6 +16,19 @@ export function ToastView() {
     [],
   )
   if (!last) return null
+  if (last.qr)
+    return (
+      <div className="toast-stage">
+        <div key={last.id} className={toast ? 'toast toast-qr' : 'toast toast-qr leaving'} role="status">
+          {/* SVG produit par la bibliothèque qrcode à partir de l'URL : pas de contenu de la page. */}
+          <div className="toast-qr-code" dangerouslySetInnerHTML={{ __html: last.qr }} />
+          <span className="toast-text">
+            <span className="toast-message">{last.message}</span>
+            {last.detail && <span className="toast-detail">{last.detail}</span>}
+          </span>
+        </div>
+      </div>
+    )
   return (
     <div className="toast-stage">
       {/* Clé = identifiant : chaque nouvelle notification rejoue l'entrée. */}

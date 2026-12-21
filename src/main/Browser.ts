@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, dialog, net, screen, type WebContents } from 'electron'
+import QRCode from 'qrcode'
 import type { BrowserAction, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
 import { CARD_INSET, peekBounds, type Rect } from '../shared/layout'
 import {
@@ -45,6 +46,9 @@ import { adoptRestorableWindow } from './windowRestoration'
 
 const TOAST_MS = 1800
 const TOAST_SIZE = { width: 300, height: 76 }
+/** ⌘⇧C répété pendant que « Lien copié » est affiché : la notification devient un QR code, plus durable. */
+const QR_TOAST_MS = 10_000
+const QR_TOAST_SIZE = { width: 300, height: 316 }
 const STATUS_SIZE = { width: 520, height: 34 }
 const COLOR_NAMES = ['Bleuet', 'Lilas', 'Rose', 'Pêche', 'Citron', 'Pistache', 'Menthe', 'Ciel', 'Gris', 'Ardoise']
 
@@ -95,6 +99,9 @@ export class Browser {
   private broadcastPending = false
   private toastTimer: NodeJS.Timeout | null = null
   private toastId = 0
+  private toastSize = TOAST_SIZE
+  /** URL de la notification « Lien copié » encore affichée (pour reconnaître un second ⌘⇧C). */
+  private copiedUrlShown: string | null = null
   /** Bouton « Contrôles du site » (coordonnées de la fenêtre) : ancre du menu et des popups d'extensions. */
   private siteControlsAnchor: Rect = { x: 200, y: 50, width: 28, height: 28 }
   /** Onglets qui ont joué un média dans cette session (contrôles dans la sidebar). */
@@ -175,7 +182,8 @@ export class Browser {
     )
     this.toastBubble = new Bubble(this.win, 'toast', () => {
       const { card } = this.views.currentLayout()
-      return { x: card.x + Math.round((card.width - TOAST_SIZE.width) / 2), y: card.y + card.height - TOAST_SIZE.height - 8, ...TOAST_SIZE }
+      const size = this.toastSize
+      return { x: card.x + Math.round((card.width - size.width) / 2), y: card.y + card.height - size.height - 8, ...size }
     })
     this.statusBubble = new Bubble(this.win, 'status', () => {
       const { page } = this.views.currentLayout()
@@ -387,8 +395,10 @@ export class Browser {
 
   // ── Notifications ───────────────────────────────────────────────────────
 
-  showToast(message: string, detail?: string): void {
-    const toast: Toast = { id: ++this.toastId, message, detail }
+  showToast(message: string, detail?: string, qr?: string): void {
+    const toast: Toast = { id: ++this.toastId, message, detail, qr }
+    this.copiedUrlShown = null
+    this.toastSize = qr ? QR_TOAST_SIZE : TOAST_SIZE
     this.toastBubble.show()
     const wc = this.toastBubble.view.webContents
     const send = () => wc.send('ui:toast', toast)
@@ -396,10 +406,11 @@ export class Browser {
     else send()
     if (this.toastTimer) clearTimeout(this.toastTimer)
     this.toastTimer = setTimeout(() => {
+      this.copiedUrlShown = null
       wc.send('ui:toast', null)
       // Laisse l'animation de sortie se jouer avant de retirer la vue.
       this.toastTimer = setTimeout(() => this.toastBubble.hide(), 200)
-    }, TOAST_MS)
+    }, qr ? QR_TOAST_MS : TOAST_MS)
   }
 
   private showStatus(url: string): void {
@@ -570,7 +581,17 @@ export class Browser {
     const url = (id && this.views.get(id)?.webContents.getURL()) || tab?.url
     if (!url || !tab) return
     clipboard.writeText(markdown ? `[${tabTitle(tab).replace(/[[\]]/g, '')}](${url})` : url)
-    this.showToast(markdown ? 'Lien Markdown copié' : 'Lien copié', url)
+    if (markdown) return this.showToast('Lien Markdown copié', url)
+    if (this.copiedUrlShown === url) return void this.showQrToast(url)
+    this.showToast('Lien copié', url)
+    this.copiedUrlShown = url
+  }
+
+  /** Second ⌘⇧C sur le même lien : QR code à scanner avec un téléphone. */
+  private async showQrToast(url: string): Promise<void> {
+    this.copiedUrlShown = null
+    const svg = await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }).catch(() => null)
+    if (svg) this.showToast('Scanner le lien', url, svg)
   }
 
   /** Split View de l'onglet actif avec l'onglet suivant de la liste (⌃⇧=). */
