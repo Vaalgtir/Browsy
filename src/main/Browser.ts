@@ -46,8 +46,6 @@ const TOAST_MS = 1800
 const TOAST_SIZE = { width: 300, height: 76 }
 const STATUS_SIZE = { width: 520, height: 34 }
 const COLOR_NAMES = ['Bleuet', 'Lilas', 'Rose', 'Pêche', 'Citron', 'Pistache', 'Menthe', 'Ciel', 'Gris', 'Ardoise']
-/** Marge du panneau Peek dans la carte de contenu. */
-const PEEK_INSET = { x: 56, top: 64, bottom: 28 }
 
 /** Script de page : Picture-in-Picture sur la vidéo en cours de lecture. */
 const ENTER_PIP = `(async () => {
@@ -238,6 +236,13 @@ export class Browser {
   /** Dev : vues de l'interface (captures automatisées). */
   devViews() {
     return { floating: this.floating, toast: this.toastBubble.view.webContents, overlay: this.overlay.view.webContents }
+  }
+
+  /** Dev : vue de Peek, bornes et rang dans la pile des vues (le dernier est au premier plan). */
+  devPeek(): { view: WebContentsView; index: number; count: number } | null {
+    if (!this.peek) return null
+    const children = this.win.contentView.children
+    return { view: this.peek.view, index: children.indexOf(this.peek.view), count: children.length }
   }
 
   get overlayWebContents(): WebContents {
@@ -555,6 +560,8 @@ export class Browser {
 
   async openPeek(url: string, fromId: Id): Promise<void> {
     this.closePeek(false)
+    // Capturées avant que Peek ne les recouvre : l'overlay les affiche floutées derrière le panneau.
+    const backdrop = this.capturePeekBackdrop()
     const profile = await this.profile(profileOfTab(this.state, fromId))
     const view = new WebContentsView({ webPreferences: { session: profile.session, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     view.setBorderRadius(12)
@@ -562,7 +569,7 @@ export class Browser {
     this.peek = { view, profile, fromId }
     const update = () => {
       if (this.peek?.view !== view || view.webContents.isDestroyed()) return
-      this.overlay.set({ kind: 'peek', url: view.webContents.getURL() || url, title: view.webContents.getTitle(), loading: view.webContents.isLoading() })
+      this.overlay.update({ kind: 'peek', url: view.webContents.getURL() || url, title: view.webContents.getTitle(), loading: view.webContents.isLoading(), backdrop: this.peek.backdrop })
     }
     view.webContents.on('page-title-updated', update)
     view.webContents.on('did-start-loading', update)
@@ -580,17 +587,33 @@ export class Browser {
     this.layoutPeek()
     view.webContents.loadURL(url)
     view.webContents.focus()
+    void backdrop.then((images) => {
+      if (this.peek?.view !== view || !images.length) return
+      this.peek.backdrop = images
+      update()
+    })
+  }
+
+  /** Pages affichées (une, ou plusieurs en Split View), en petites images : le flou n'a pas besoin de détail. */
+  private async capturePeekBackdrop(): Promise<PeekBackdrop[]> {
+    const shots = this.views.shown.map(async (id) => {
+      const view = this.views.get(id)
+      if (!view || view.webContents.isDestroyed()) return null
+      try {
+        const image = await view.webContents.capturePage()
+        if (image.isEmpty()) return null
+        const small = image.resize({ width: Math.max(1, Math.round(image.getSize().width / 4)), quality: 'good' })
+        return { rect: view.getBounds(), src: `data:image/jpeg;base64,${small.toJPEG(70).toString('base64')}` }
+      } catch {
+        return null
+      }
+    })
+    return (await Promise.all(shots)).filter((shot): shot is PeekBackdrop => !!shot)
   }
 
   private layoutPeek(): void {
     if (!this.peek) return
-    const { card } = this.views.currentLayout()
-    this.peek.view.setBounds({
-      x: card.x + PEEK_INSET.x,
-      y: card.y + PEEK_INSET.top,
-      width: Math.max(200, card.width - PEEK_INSET.x * 2),
-      height: Math.max(200, card.height - PEEK_INSET.top - PEEK_INSET.bottom),
-    })
+    this.peek.view.setBounds(peekBounds(this.views.currentLayout().card))
   }
 
   /** Ferme Peek (et l'overlay qui l'encadre). */

@@ -183,8 +183,16 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
     } else if (name === 'peek') {
       const id = browser.activeTabId
       if (id) await browser.openPeek('https://example.com/', id)
-      await delay(3000)
+      await delay(4000)
       await shot(views.overlay, name)
+      // Peek doit rester au-dessus de l'overlay (et de son fond flouté) après chaque mise à jour.
+      const peek = browser.devPeek()
+      if (!peek) console.log('[scenario] peek : aucune vue')
+      else {
+        console.log(`[scenario] peek pile ${peek.index + 1}/${peek.count} ${peek.index === peek.count - 1 ? 'OK au premier plan' : 'ÉCHEC recouverte'}`)
+        console.log('[scenario] peek bornes', JSON.stringify(peek.view.getBounds()), 'focus', peek.view.webContents.isFocused())
+        await shot(peek.view.webContents, 'peek-page')
+      }
       await browser.dispatch({ type: 'peek.close' })
     }
   }
