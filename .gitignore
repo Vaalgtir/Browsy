@@ -6,3 +6,7 @@ native/*/build/
 
 # graphify
 graphify-out/
+
+# Site vitrine
+site/node_modules/
+site/dist/

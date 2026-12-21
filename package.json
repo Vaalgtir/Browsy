@@ -1,8 +1,14 @@
 {
   "name": "browsy",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "Navigateur perso façon Arc, sur Electron",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Vaalgtir/Browsy.git"
+  },
+  "homepage": "https://browsy.doug-apes.fr",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "env -u ELECTRON_RUN_AS_NODE electron-vite dev",
@@ -15,7 +21,8 @@
     "test": "vitest run",
     "package": "npm run build:native && electron-vite build && electron-builder --mac --dir",
     "install-app": "npm run package && scripts/install-app.sh",
-    "upgrade": "scripts/upgrade.sh"
+    "upgrade": "scripts/upgrade.sh",
+    "changelog:notes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/changelog-notes.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

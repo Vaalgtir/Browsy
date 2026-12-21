@@ -1,3 +1,4 @@
+import type { ChangelogEntry } from './changelog'
 import type { Layout, Rect } from './layout'
 import type { Id, LiveTab, PersistedState, Settings, SpaceTheme, TabLocation } from './model'
 
@@ -22,6 +23,31 @@ export interface UiState {
   downloads: DownloadInfo[]
   /** Partition de session du profil actif (pour les boutons d'extensions). */
   partition: string
+  update: UpdateState
+}
+
+/**
+ * Mise à jour de Browsy depuis les releases GitHub.
+ * idle : rien de connu ; available : une version plus récente existe ; updated : premier lancement après une mise à jour.
+ */
+export type UpdateStatus = 'idle' | 'checking' | 'up-to-date' | 'available' | 'downloading' | 'installing' | 'updated'
+
+export interface UpdateState {
+  current: string
+  /** Browsy.app installé (null en développement). */
+  installPath: string | null
+  /** Pourquoi la mise à jour automatique est impossible (développement, app lancée depuis le dossier de téléchargement…). */
+  cannotInstall: string | null
+  status: UpdateStatus
+  /** Dernière version publiée, et ses notes depuis la version installée (après une mise à jour : les notes des versions reçues). */
+  latest: { version: string; notes: ChangelogEntry[]; pageUrl: string } | null
+  /** Téléchargement, de 0 à 1. */
+  progress: number
+  /** Échec de la dernière vérification ou installation. */
+  error: string | null
+  checkedAt: number | null
+  /** Pop-up fermée par l'utilisateur. */
+  dismissed: boolean
 }
 
 export interface DownloadInfo {
@@ -83,6 +109,13 @@ export type BrowserAction =
   | { type: 'arc.import' }
   | { type: 'command.run'; id: string }
   | { type: 'browser.setDefault' }
+  | { type: 'update.check' }
+  | { type: 'update.install' }
+  | { type: 'update.dismiss' }
+  /** Réglages › À propos (nouveautés). */
+  | { type: 'update.notes' }
+  /** Hauteur du contenu de la pop-up de mise à jour, pour que sa vue l'épouse. */
+  | { type: 'update.fit'; height: number }
 
 export type CommandBarMode = 'new-tab' | 'edit-url'
 

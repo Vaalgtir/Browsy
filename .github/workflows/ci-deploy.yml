@@ -1,0 +1,130 @@
+name: CI, release et déploiement
+
+# - Vérifications à chaque push et pull request.
+# - Sur main, si la version de package.json n'a pas encore de release : compilation macOS et release GitHub
+#   (zip, empreinte SHA-256, CHANGELOG.md), lue par l'app pour ses mises à jour et par le site.
+# - Puis déploiement du site vitrine sur Coolify.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    name: Vérifications
+    # Module natif (window-restoration) et Electron : macOS obligatoire.
+    runs-on: macos-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Version et sa section du CHANGELOG
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Échoue si CHANGELOG.md n'a pas de section « ## [x.y.z] — date » non vide pour cette version.
+          npm run -s changelog:notes -- "$version" > /dev/null
+      - name: Build du site vitrine
+        working-directory: site
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+  release:
+    name: Release macOS
+    needs: verifier
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.verifier.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release déjà publiée ?
+        id: existe
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "La release v$VERSION existe déjà : rien à publier."
+            echo "publier=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publier=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.existe.outputs.publier == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Compilation de Browsy.app
+        if: steps.existe.outputs.publier == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run package
+      - name: Archive, empreinte et notes
+        if: steps.existe.outputs.publier == 'true'
+        run: |
+          mkdir release
+          ditto -c -k --keepParent dist/mac-arm64/Browsy.app release/Browsy-mac-arm64.zip
+          cp release/Browsy-mac-arm64.zip "release/Browsy-$VERSION-mac-arm64.zip"
+          (cd release && for f in *.zip; do shasum -a 256 "$f" > "$f.sha256"; done)
+          cp CHANGELOG.md release/CHANGELOG.md
+          npm run -s changelog:notes -- "$VERSION" > notes.md
+      - name: Publication de la release v${{ env.VERSION }}
+        if: steps.existe.outputs.publier == 'true'
+        run: gh release create "v$VERSION" release/* --title "Browsy $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+
+  deployer:
+    name: Déploiement du site
+    needs: [verifier, release]
+    # Après la release (le site affiche la nouvelle version), ou sans elle si la version n'a pas changé.
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.verifier.result == 'success' && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ vars.APP_DOMAIN }}
+    # Un seul déploiement à la fois ; un push récent n'annule pas un déploiement en cours.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+      COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
+    steps:
+      # L'auto-deploy de Coolify est coupé : seul ce job, après les vérifications, déclenche un déploiement.
+      - name: Lancer le déploiement sur Coolify
+        run: |
+          resp=$(curl --fail-with-body -sS -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_APP_UUID")
+          echo "$resp"
+          echo "DEPLOYMENT_UUID=$(jq -r '.deployments[0].deployment_uuid' <<<"$resp")" >> "$GITHUB_ENV"
+      - name: Attendre la fin du déploiement
+        run: |
+          for _ in $(seq 1 120); do
+            status=$(curl --fail -sS -H "Authorization: Bearer $COOLIFY_TOKEN" \
+              "$COOLIFY_URL/api/v1/deployments/$DEPLOYMENT_UUID" | jq -r '.status')
+            echo "Statut : $status"
+            case "$status" in
+              finished) exit 0 ;;
+              failed|cancelled*) exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Délai dépassé (20 min)." >&2
+          exit 1
+      - name: Vérifier que le site répond
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 3 "https://${{ vars.APP_DOMAIN }}/healthz"

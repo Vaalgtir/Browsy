@@ -179,6 +179,14 @@ html[data-view='sidebar']::before,
   text-align: left;
 }
 
+.dev-url-input {
+  border: none;
+  outline: none;
+  background: var(--selected);
+  font: 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+}
+
 .dev-scheme {
   display: inline-flex;
   align-items: center;
@@ -240,6 +248,10 @@ html[data-view='sidebar']::before,
 .dev-button:active,
 .dev-url:active {
   transform: scale(0.96);
+}
+
+.dev-url-input:active {
+  transform: none;
 }
 
 /* ── Sidebar ──────────────────────────────────────────────────────────── */
@@ -3179,4 +3191,362 @@ html[data-view='little'] .icon-button {
 
 .little-open:active {
   transform: scale(0.96);
+}
+
+/* ── Mise à jour : pop-up en bas à gauche de la page ─────────────────── */
+
+html[data-view='update'] {
+  color: var(--text);
+}
+
+.update-stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  /* Marge transparente : l'ombre doit tenir dans la vue (update.fit ajoute 24 px). */
+  padding: 12px;
+}
+
+.update-popup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 0.5px solid var(--surface-border);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 8px 24px rgba(0, 0, 0, 0.16);
+  transform-origin: bottom left;
+  transition:
+    opacity 220ms ease,
+    transform 260ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+.update-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+
+.update-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+@media (hover: hover) {
+  .update-close:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+}
+
+.update-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 24px;
+}
+
+.update-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--accent);
+  color: white;
+}
+
+.update-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+
+.update-icon.done {
+  background: #2f9e5b;
+}
+
+.update-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.update-title strong {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.update-title small,
+.update-hint,
+.update-progress small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.update-summary {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.update-hint {
+  margin: 0;
+}
+
+.update-breaking {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.update-breaking > svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--danger);
+}
+
+.update-breaking strong {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.update-breaking ul {
+  margin: 2px 0 0;
+  padding-left: 16px;
+}
+
+.update-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+.update-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.update-actions .grow {
+  flex: 1;
+}
+
+.update-link {
+  align-self: flex-start;
+  margin-top: -2px;
+  padding: 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.update-button {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--selected);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: transform 120ms var(--ease-out);
+}
+
+.update-button.primary {
+  background: var(--accent);
+  color: white;
+}
+
+.update-button:active {
+  transform: scale(0.97);
+}
+
+.update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.update-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--selected);
+  overflow: hidden;
+}
+
+.update-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 200ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-popup {
+    transition: opacity 200ms ease;
+    @starting-style {
+      transform: none;
+    }
+  }
+}
+
+/* ── Réglages › À propos ─────────────────────────────────────────────── */
+
+.about-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.about-icon {
+  width: 64px;
+  height: 64px;
+}
+
+.about-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.about-text strong {
+  font-size: 17px;
+}
+
+.about-text small {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.about-text a,
+.changelog a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.about-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.about-error {
+  color: var(--danger) !important;
+}
+
+.settings-button.primary {
+  background: var(--accent);
+  color: white;
+}
+
+.changelog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.changelog-version {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--selected);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.changelog-version header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.changelog-version h3 {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.changelog-date {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.changelog-badge {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.changelog-version p {
+  margin: 6px 0 0;
+}
+
+.changelog-section h4 {
+  margin: 10px 0 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.changelog-section.breaking {
+  margin-top: 10px;
+  padding: 2px 10px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.changelog-section.breaking h4 {
+  color: var(--danger);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+
+.changelog-section ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.changelog code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--surface-hover);
+  font-size: 0.92em;
 }

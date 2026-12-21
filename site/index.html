@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <meta name="description" content="Browsy : un navigateur open source pour macOS, sur Chromium. Sidebar verticale, Spaces, Command bar, Split View, Peek. Open source, gratuit." />
+    <meta property="og:title" content="Browsy, un navigateur rangé, open source" />
+    <meta property="og:description" content="Sidebar verticale, Spaces, Command bar, Split View et extensions Chrome. Gratuit, open source, pour macOS." />
+    <meta property="og:image" content="/screens/accueil.jpg" />
+    <title>Browsy</title>
+    <script>
+      // Applique le thème avant le premier affichage (pas de flash blanc en sombre).
+      try {
+        var t = localStorage.getItem('browsy-site-theme') || 'system';
+        var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

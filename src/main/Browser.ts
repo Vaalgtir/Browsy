@@ -50,6 +50,9 @@ const TOAST_SIZE = { width: 300, height: 76 }
 const QR_TOAST_MS = 10_000
 const QR_TOAST_SIZE = { width: 320, height: 348 }
 const STATUS_SIZE = { width: 520, height: 34 }
+/** Pop-up de mise à jour, en bas à gauche de la page ; sa hauteur suit son contenu (update.fit). */
+const UPDATE_WIDTH = 360
+const UPDATE_MARGIN = 10
 const COLOR_NAMES = ['Bleuet', 'Lilas', 'Rose', 'Pêche', 'Citron', 'Pistache', 'Menthe', 'Ciel', 'Gris', 'Ardoise']
 
 /** Script de page : Picture-in-Picture sur la vidéo en cours de lecture. */
@@ -94,6 +97,8 @@ export class Browser {
   private readonly floating: FloatingSidebar
   private readonly toastBubble: Bubble
   private readonly statusBubble: Bubble
+  private readonly updateBubble: Bubble
+  private updateHeight = 200
   private sidebarVisible = true
   private devBar = false
   private broadcastPending = false
@@ -189,6 +194,11 @@ export class Browser {
       const { page } = this.views.currentLayout()
       return { x: page.x, y: page.y + page.height - STATUS_SIZE.height, width: Math.min(STATUS_SIZE.width, page.width), height: STATUS_SIZE.height }
     })
+    this.updateBubble = new Bubble(this.win, 'update', () => {
+      const { card } = this.views.currentLayout()
+      const height = Math.min(this.updateHeight, card.height)
+      return { x: card.x + UPDATE_MARGIN, y: card.y + card.height - height - UPDATE_MARGIN, width: Math.min(UPDATE_WIDTH, card.width), height }
+    })
 
     this.win.on('enter-full-screen', () => this.updateChrome())
     this.win.on('leave-full-screen', () => this.updateChrome())
@@ -281,7 +291,7 @@ export class Browser {
 
   /** Dev : vues de l'interface (captures automatisées). */
   devViews() {
-    return { floating: this.floating, toast: this.toastBubble.view.webContents, overlay: this.overlay.view.webContents }
+    return { floating: this.floating, toast: this.toastBubble.view.webContents, overlay: this.overlay.view.webContents, update: this.updateBubble.view.webContents }
   }
 
   /** Dev : vue de Peek, bornes et rang dans la pile des vues (le dernier est au premier plan). */
@@ -334,6 +344,7 @@ export class Browser {
       devMode: this.devModeActive(),
       downloads: this.app.downloads.list(),
       partition: this.privateProfile ? this.privateProfile.id : partitionOf(this.space.profileId),
+      update: this.app.updater.state,
     }
   }
 
@@ -342,7 +353,7 @@ export class Browser {
   }
 
   private uiContents(): WebContents[] {
-    return [this.win.webContents, this.floating.view.webContents, this.overlay.view.webContents].filter((wc) => !wc.isDestroyed())
+    return [this.win.webContents, this.floating.view.webContents, this.overlay.view.webContents, this.updateBubble.view.webContents].filter((wc) => !wc.isDestroyed())
   }
 
   /** Regroupe les mises à jour d'une même frame et notifie l'UI de cette fenêtre. */
@@ -360,7 +371,16 @@ export class Browser {
       }
       const state = this.uiState()
       for (const wc of this.uiContents()) wc.send('ui:state', state)
+      this.syncUpdateBubble()
     })
+  }
+
+  /** Pop-up de mise à jour : version disponible, téléchargement, ou nouveautés après une mise à jour. Pas en navigation privée. */
+  private syncUpdateBubble(): void {
+    const { status, dismissed } = this.app.updater.state
+    const shown = !this.isPrivate && !dismissed && (status === 'available' || status === 'downloading' || status === 'installing' || status === 'updated')
+    if (shown) this.updateBubble.show()
+    else this.updateBubble.hide()
   }
 
   private onLiveChange(): void {
@@ -964,9 +984,13 @@ export class Browser {
       case 'tab.close':
         this.closeTab(action.id)
         break
-      case 'tab.navigate':
-        this.views.get(action.id)?.webContents.loadURL(this.resolve(action.input))
+      case 'tab.navigate': {
+        const wc = this.views.get(action.id)?.webContents
+        wc?.loadURL(this.resolve(action.input))
+        // Rend le clavier à la page, comme après une saisie dans la barre de commande.
+        wc?.focus()
         break
+      }
       case 'tab.back':
         this.views.get(action.id)?.webContents.navigationHistory.goBack()
         break
@@ -1181,6 +1205,22 @@ export class Browser {
         break
       case 'command.run':
         await this.runCommand(action.id)
+        break
+      case 'update.check':
+        await this.app.updater.check()
+        break
+      case 'update.install':
+        await this.app.updater.install()
+        break
+      case 'update.dismiss':
+        this.app.updater.dismiss()
+        break
+      case 'update.notes':
+        this.app.openSettings('about')
+        break
+      case 'update.fit':
+        this.updateHeight = Math.ceil(action.height)
+        if (this.updateBubble.visible) this.updateBubble.show()
         break
       case 'browser.setDefault':
         electronApp.setAsDefaultProtocolClient('http')

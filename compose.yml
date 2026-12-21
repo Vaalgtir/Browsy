@@ -1,0 +1,12 @@
+# Site vitrine de Browsy en local : double-clic sur start-site.command, ou `docker compose up -d --build`,
+# puis http://localhost:8095 (autre port : BROWSY_SITE_PORT=8096 docker compose up -d).
+# Même service que la production (deploy/docker-compose.yml), avec un port publié sur la machine.
+name: browsy-site
+
+services:
+  site:
+    extends:
+      file: deploy/docker-compose.yml
+      service: site
+    ports:
+      - "127.0.0.1:${BROWSY_SITE_PORT:-8095}:80"

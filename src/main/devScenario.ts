@@ -169,6 +169,27 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       await delay(1200)
       await shot(views.overlay, name)
       await browser.dispatch({ type: 'overlay.close' })
+    } else if (name === 'update') {
+      // Mise à jour (avec BROWSY_UPDATE_FEED) : vérification, pop-up, puis Réglages › À propos.
+      await app.updater.check()
+      await delay(1500)
+      console.log(`[scenario] ${name} état`, JSON.stringify({ ...app.updater.state, latest: app.updater.state.latest?.version }))
+      await shot(views.update, name)
+      app.openSettings('about')
+      await delay(2000)
+      const settings = (await import('electron')).BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=settings'))
+      if (settings) await shot(settings.webContents, `${name}-reglages`)
+    } else if (name === 'update-shot') {
+      // Pop-up telle qu'au lancement (ex. « Nouveautés » après une mise à jour).
+      await shot(views.update, name)
+    } else if (name === 'update-install') {
+      // Télécharge, vérifie, remplace l'app à son emplacement et relance (Browsy quitte).
+      const started = Date.now()
+      const timer = setInterval(() => console.log(`[scenario] ${name}`, app.updater.state.status, Math.round(app.updater.state.progress * 100), app.updater.state.error ?? ''), 500)
+      await app.updater.install()
+      clearInterval(timer)
+      console.log(`[scenario] ${name} fin après ${Date.now() - started} ms`, app.updater.state.status, app.updater.state.error ?? '')
+      if (app.updater.state.status === 'downloading' || app.updater.state.status === 'installing') await shot(views.update, `${name}-progression`)
     } else if (name === 'settings') {
       app.openSettings()
       await delay(2500)

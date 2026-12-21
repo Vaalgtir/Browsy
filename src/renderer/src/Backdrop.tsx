@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { UiState } from '../../shared/ipc'
 import { DEV_BAR_HEIGHT } from '../../shared/layout'
 import { IconCode, IconLock, IconReload, IconWarning } from './icons'
@@ -44,12 +45,36 @@ function DevBar({ state, id, url }: { state: UiState; id: string; url: string })
     /* URL interne */
   }
   const dispatch = browsy().dispatch
+  const [draft, setDraft] = useState<string | null>(null)
+  // Changer d'onglet abandonne la saisie en cours.
+  useEffect(() => setDraft(null), [id])
+  const submit = () => {
+    const input = draft?.trim()
+    setDraft(null)
+    if (input && input !== url) dispatch({ type: 'tab.navigate', id, input })
+  }
   return (
     <div className="dev-bar" style={{ height: DEV_BAR_HEIGHT }}>
-      <button className="dev-url" onClick={() => dispatch({ type: 'ui.commandBar', mode: 'edit-url' })} title={url}>
-        <span className={secure ? 'dev-scheme secure' : 'dev-scheme'}>{secure ? <IconLock /> : url.split(':')[0]}</span>
-        <span className="dev-path">{display}</span>
-      </button>
+      {draft === null ? (
+        <button className="dev-url" onClick={() => setDraft(url)} title={url}>
+          <span className={secure ? 'dev-scheme secure' : 'dev-scheme'}>{secure ? <IconLock /> : url.split(':')[0]}</span>
+          <span className="dev-path">{display}</span>
+        </button>
+      ) : (
+        <input
+          className="dev-url dev-url-input"
+          value={draft}
+          autoFocus
+          spellCheck={false}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => setDraft(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') submit()
+            else if (e.key === 'Escape') setDraft(null)
+          }}
+        />
+      )}
       <div className="dev-actions">
         {!!live?.consoleErrors && (
           <button className="dev-badge error" onClick={() => dispatch({ type: 'tab.devtools', id })} title="Erreurs de la console">

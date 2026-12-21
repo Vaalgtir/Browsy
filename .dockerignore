@@ -1,0 +1,10 @@
+# Contexte Docker = racine du dépôt : seul le site et quelques fichiers sont copiés.
+.git
+node_modules
+out
+dist
+native/*/build
+graphify-out
+site/node_modules
+site/dist
+**/.DS_Store
