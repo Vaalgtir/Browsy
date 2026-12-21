@@ -5,7 +5,7 @@ import type { Browser } from './Browser'
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,floating,fullscreen),
+ * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,floating,fullscreen,fullscreen-sidebar),
  * pour vérifier le rendu sans permission d'enregistrement d'écran.
  */
 export async function runScenarios(app: App, browser: Browser, names: string[], prefix: string): Promise<void> {
@@ -95,6 +95,13 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       browser.win.setFullScreen(false)
       await delay(1500)
       browser.toggleSidebar()
+    } else if (name === 'fullscreen-sidebar') {
+      // Sidebar affichée en plein écran : sans feux tricolores, le bouton de sidebar se cale à gauche.
+      browser.win.setFullScreen(true)
+      await delay(1800)
+      await shot(browser.win.webContents, name)
+      browser.win.setFullScreen(false)
+      await delay(1500)
     } else if (name === 'swipe') {
       // Gestes de trackpad simulés (contact puis inertie), enchaînés sans pause, à plusieurs hauteurs.
       while (browser.uiState().persisted.spaces.length < 4) {

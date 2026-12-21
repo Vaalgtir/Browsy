@@ -223,6 +223,7 @@ export function Sidebar({ floating = false }: { floating?: boolean }) {
       className="sidebar"
       data-position={settings.sidebarPosition}
       data-floating={floating || undefined}
+      data-fullscreen={state.fullscreen || undefined}
       style={{ width }}
       onDragEnd={() => setDrop(null)}
     >
