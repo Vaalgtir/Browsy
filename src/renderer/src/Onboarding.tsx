@@ -11,6 +11,7 @@ export function Onboarding() {
   if (!state) return null
   return (
     <div className="onboarding">
+      <div className="onboarding-drag" />
       <ImportSection state={state} onboarding={{ close: () => void browsy().closeOnboarding(false), decline: () => void browsy().closeOnboarding(true) }} />
     </div>
   )
