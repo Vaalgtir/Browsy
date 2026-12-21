@@ -457,7 +457,7 @@ function Favorites({ state, space, dnd, edit }: { state: UiState; space: Space; 
               onAuxClick={(e) => e.button === 1 && dispatch({ type: 'tab.close', id })}
               onContextMenu={() => dispatch({ type: 'tab.contextMenu', id })}
             >
-              <Favicon src={tab.favicon} url={tab.url} size={20} />
+              <Favicon src={tab.favicon} url={tab.url} size={24} />
               {live?.audible && <span className="favorite-dot audio" />}
             </button>
             {edit.tab === id && (
@@ -733,7 +733,7 @@ function RowButton({
 }
 
 /** Favicon du site, ou son initiale tant qu'il n'a jamais été chargé. */
-export function Favicon({ src, url, size = 16 }: { src?: string; url?: string; size?: number }) {
+export function Favicon({ src, url, size = 18 }: { src?: string; url?: string; size?: number }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [src])
   if (!src || failed) {

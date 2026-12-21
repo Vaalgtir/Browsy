@@ -230,8 +230,8 @@ html[data-view='sidebar']::before,
 .dev-button {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border-radius: 6px;
   color: var(--text-muted);
   transition: transform 120ms var(--ease-out);
@@ -294,8 +294,8 @@ html[data-view='sidebar']::before,
   position: relative;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 7px;
   color: var(--sb-muted);
   transition:
@@ -304,8 +304,8 @@ html[data-view='sidebar']::before,
 }
 
 .icon-button.small {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
 }
 
 .icon-button:disabled {
@@ -378,7 +378,7 @@ html[data-view='sidebar']::before,
   position: relative;
   display: grid;
   place-items: center;
-  width: 26px;
+  width: 30px;
   height: 28px;
   border-radius: 7px;
   color: var(--sb-muted);
@@ -588,8 +588,8 @@ input.favorite-rename {
 .space-more {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 6px;
   color: var(--sb-muted);
   opacity: 0;
@@ -742,8 +742,8 @@ input.space-title.editing {
 .row-icon {
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   color: var(--sb-muted);
 }
@@ -770,8 +770,8 @@ input.space-title.editing {
 .row-button {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   border-radius: 6px;
   color: var(--sb-muted);
@@ -1144,8 +1144,8 @@ input.title.editing {
 .space-button {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   border-radius: 8px;
   color: var(--sb-text);
@@ -1552,8 +1552,8 @@ html[data-view='status'] {
 .setting-reset {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 7px;
   color: var(--sb-muted);
   opacity: 0;
@@ -1740,7 +1740,7 @@ html[data-view='overlay'] .icon-button {
 .suggestion-icon {
   display: grid;
   place-items: center;
-  width: 16px;
+  width: 18px;
   color: var(--text-muted);
 }
 
@@ -2084,8 +2084,8 @@ html[data-view='overlay'] .icon-button {
 .media-button {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   border-radius: 7px;
   color: var(--sb-text);
@@ -2526,8 +2526,8 @@ html[data-view='settings'] {
 .settings-icon-button {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border-radius: 6px;
   color: var(--text-muted);
 }
