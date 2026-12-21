@@ -49,6 +49,7 @@ export type BrowserAction =
   | { type: 'tab.rename'; id: Id; title: string }
   | { type: 'tab.contextMenu'; id: Id }
   | { type: 'tab.copyUrl'; id?: Id; markdown?: boolean }
+  | { type: 'toast.dismiss' }
   | { type: 'tab.devtools'; id: Id }
   | { type: 'split.create'; ids: Id[] }
   | { type: 'split.dissolve'; id: Id }
