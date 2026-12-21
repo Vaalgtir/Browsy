@@ -3015,12 +3015,18 @@ html[data-view='settings'] {
   padding-top: 40px;
   border-radius: 0;
   box-shadow: none;
-  -webkit-app-region: drag;
 }
 
-.onboarding .import-stage button,
-.onboarding .import-stage label {
-  -webkit-app-region: no-drag;
+/* Déplacement de la fenêtre par une bande en haut seulement : une zone drag sur tout le fond
+   avalait les clics, même sur les boutons marqués no-drag. */
+.onboarding-drag {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 36px;
+  -webkit-app-region: drag;
 }
 
 .import-skip {
