@@ -72,7 +72,12 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       console.log(`[scenario] toggle : ${await click()} → ${await click()} → ${await click()}`)
       await browser.dispatch({ type: 'overlay.close' })
     } else if (name === 'tab-switcher') {
-      // ⌃Tab : trois onglets (A, B, C ouverts dans cet ordre), puis ⌃ maintenu + deux Tab, relâchement de ⌃.
+      // ⌃Tab : sept onglets (X1…X4, puis A, B, C), puis ⌃ maintenu + deux Tab, relâchement de ⌃.
+      // Quatre onglets plus anciens d'abord : le sélecteur n'en garde que 5 (C, B, A, X4, X3).
+      for (const label of ['X1', 'X2', 'X3', 'X4']) {
+        await browser.dispatch({ type: 'tab.new', url: `data:text/html,<title>Onglet ${label}</title><body style="margin:0;background:gray;font:120px sans-serif;color:white">${label}</body>` })
+        await delay(600)
+      }
       const titles: string[] = []
       for (const [label, color] of [['A', 'crimson'], ['B', 'seagreen'], ['C', 'royalblue']]) {
         await browser.dispatch({ type: 'tab.new', url: `data:text/html,<title>Onglet ${label}</title><body style="margin:0;background:${color};font:120px sans-serif;color:white">${label}</body>` })
