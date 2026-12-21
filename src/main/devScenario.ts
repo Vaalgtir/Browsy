@@ -30,10 +30,46 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       await delay(700)
       await shot(views.overlay, name)
       await browser.dispatch({ type: 'overlay.close' })
-    } else if (name === 'extensions') {
-      await browser.openExtensionsMenu({ x: 230, y: 50, width: 28, height: 28 })
-      await delay(700)
-      await shot(views.overlay, name)
+    } else if (name.startsWith('popup:')) {
+      // Popup d'une extension (ex. popup:LastPass), ouvert depuis les contrôles du site : position, puis capture.
+      const label = name.slice('popup:'.length)
+      const { BrowserWindow } = await import('electron')
+      const anchor = await browser.win.webContents.executeJavaScript(
+        `(() => { const r = document.querySelector('[aria-label="Contrôles du site"]')?.getBoundingClientRect(); return r && { x: r.left, y: r.top, width: r.width, height: r.height } })()`,
+      )
+      await browser.openSiteControls(anchor)
+      await delay(60)
+      await shot(views.overlay, 'site-controls-arrivee')
+      await delay(1200)
+      await shot(views.overlay, 'site-controls-extensions')
+      const clicked = await views.overlay.executeJavaScript(
+        `(() => { const b = [...document.querySelectorAll('.extension-tile')].find((x) => (x.title || '').includes(${JSON.stringify(label)})); b?.click(); return !!b })()`,
+      )
+      console.log(`[scenario] ${name} ancre`, JSON.stringify(anchor), 'tuile trouvée :', clicked)
+      await delay(4000)
+      const popup = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith('chrome-extension://'))
+      if (!popup) console.log(`[scenario] ${name} : aucun popup`)
+      else {
+        console.log(`[scenario] ${name} popup`, JSON.stringify(popup.getBounds()), 'fenêtre', JSON.stringify(browser.win.getBounds()))
+        await shot(popup.webContents, name.replace(':', '-'))
+        await shot(browser.win.webContents, `${name.replace(':', '-')}-sidebar`)
+        popup.destroy()
+      }
+    } else if (name === 'toggle') {
+      // Vrais clics souris sur le bouton des contrôles du site : ouvre, referme, rouvre.
+      const wc = browser.win.webContents
+      const r = await wc.executeJavaScript(
+        `(() => { const r = document.querySelector('[aria-label="Contrôles du site"]').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } })()`,
+      )
+      const click = async () => {
+        wc.focus()
+        wc.sendInputEvent({ type: 'mouseDown', x: r.x, y: r.y, button: 'left', clickCount: 1 })
+        await delay(60)
+        wc.sendInputEvent({ type: 'mouseUp', x: r.x, y: r.y, button: 'left', clickCount: 1 })
+        await delay(500)
+        return browser.overlayState().kind === 'site-controls' ? 'ouvert' : 'fermé'
+      }
+      console.log(`[scenario] toggle : ${await click()} → ${await click()} → ${await click()}`)
       await browser.dispatch({ type: 'overlay.close' })
     } else if (name === 'toast') {
       browser.copyUrl()

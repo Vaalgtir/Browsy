@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, dialog, net, type WebContents } from 'electron'
-import type { BrowserAction, ExtensionInfo, LittleAction, OverlayAction, OverlayState, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
-import { CARD_INSET, type Rect } from '../shared/layout'
+import type { BrowserAction, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
+import { CARD_INSET, peekBounds, type Rect } from '../shared/layout'
 import {
   DEFAULT_PROFILE_ID,
   SPACE_PALETTE,
@@ -88,13 +88,13 @@ export class Browser {
   private broadcastPending = false
   private toastTimer: NodeJS.Timeout | null = null
   private toastId = 0
-  /** Vue de sidebar (fixe ou flottante) qui a ouvert le menu des extensions. */
-  private extensionsMenuSender: WebContents | null = null
+  /** Bouton « Contrôles du site » (coordonnées de la fenêtre) : ancre du menu et des popups d'extensions. */
+  private siteControlsAnchor: Rect = { x: 200, y: 50, width: 28, height: 28 }
   /** Onglets qui ont joué un média dans cette session (contrôles dans la sidebar). */
   private readonly mediaTabs = new Set<Id>()
   /** Onglets passés en Picture-in-Picture automatique. */
   private readonly pipTabs = new Set<Id>()
-  private peek: { view: WebContentsView; profile: ProfileContext; fromId: Id } | null = null
+  private peek: { view: WebContentsView; profile: ProfileContext; fromId: Id; backdrop?: PeekBackdrop[] } | null = null
 
   constructor(
     readonly app: App,
@@ -771,29 +771,29 @@ export class Browser {
     }
   }
 
+  /** Menu « Contrôles du site » : réglages du site et extensions du profil. */
   async openSiteControls(anchor?: Rect): Promise<void> {
+    if (anchor) this.siteControlsAnchor = anchor
     const tabId = this.activeTabId
     const site = tabId ? await this.siteInfo(tabId) : undefined
-    if (site) this.overlay.set({ kind: 'site-controls', site }, anchor)
+    if (!site) return
+    const extensions = await this.extensionList()
+    const partition = partitionOf(this.space.profileId)
+    const theme = this.space.theme
+    this.overlay.set({ kind: 'site-controls', site, extensions, partition, anchor: this.siteControlsAnchor, theme }, this.siteControlsAnchor)
   }
 
-  /** Extensions du profil affiché ayant un bouton, avec leur état épinglé. */
+  /** Extensions du profil affiché ayant un bouton : épinglées (import Arc) d'abord, puis par nom. */
   private async extensionList(): Promise<ExtensionInfo[]> {
     if (this.isPrivate) return []
-    const profileId = this.space.profileId
-    const profile = await this.profile(profileId)
-    const pinned = this.state.settings.pinnedExtensions[profileId]
+    const profile = await this.profile(this.space.profileId)
+    const pinned = this.state.settings.pinnedExtensions[this.space.profileId] ?? []
+    const rank = (id: string) => (pinned.includes(id) ? pinned.indexOf(id) : pinned.length)
     return profile.session.extensions
       .getAllExtensions()
       .filter((e) => e.manifest.action || e.manifest.browser_action)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((e, i) => ({ id: e.id, name: e.name, pinned: pinned ? pinned.includes(e.id) : i < 3 }))
-  }
-
-  /** Petit menu des extensions (bouton puzzle de la barre d'URL). */
-  async openExtensionsMenu(anchor?: Rect): Promise<void> {
-    const extensions = await this.extensionList()
-    this.overlay.set({ kind: 'extensions', extensions, partition: partitionOf(this.space.profileId) }, anchor)
+      .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
+      .map((e) => ({ id: e.id, name: e.name }))
   }
 
   /** Position d'un élément de la sidebar flottante, ramenée aux coordonnées de la fenêtre. */
@@ -1022,25 +1022,6 @@ export class Browser {
       case 'devMode.toggle':
         this.toggleDevMode(action.host)
         break
-      case 'extension.pin': {
-        const profileId = this.space.profileId
-        const current = s.settings.pinnedExtensions[profileId] ?? (await this.extensionList()).filter((e) => e.pinned).map((e) => e.id)
-        s.settings.pinnedExtensions[profileId] = action.pinned ? [...new Set([...current, action.id])] : current.filter((x) => x !== action.id)
-        this.changed()
-        if (this.overlay.current.kind === 'extensions') void this.openExtensionsMenu()
-        break
-      }
-      case 'extension.activate': {
-        // Le popup de l'extension s'ouvre depuis la sidebar, ancré sur le bouton puzzle.
-        const target = this.extensionsMenuSender && !this.extensionsMenuSender.isDestroyed() ? this.extensionsMenuSender : this.win.webContents
-        this.closeOverlay()
-        target.send('ui:event', { type: 'activate-extension', id: action.id } satisfies UiEvent)
-        break
-      }
-      case 'ui.extensionsMenu':
-        this.extensionsMenuSender = sender ?? null
-        await this.openExtensionsMenu(this.translateAnchor(sender, action.anchor))
-        break
       case 'settings.update':
         Object.assign(this.app.state.settings, action.patch)
         if (this.isPrivate) Object.assign(s.settings, action.patch)
@@ -1061,10 +1042,13 @@ export class Browser {
         this.openCommandBar(action.mode)
         break
       case 'ui.siteControls':
-        await this.openSiteControls(this.translateAnchor(sender, action.anchor))
+        // Bouton bascule : un second clic referme le menu.
+        if (this.overlay.toggledOff((o) => o.kind === 'site-controls')) this.closeOverlay()
+        else await this.openSiteControls(this.translateAnchor(sender, action.anchor))
         break
       case 'ui.themeEditor':
-        this.openThemeEditor(action.spaceId, action.anchor ? this.translateAnchor(sender, action.anchor) : undefined)
+        if (this.overlay.toggledOff((o) => o.kind === 'theme-editor' && o.spaceId === action.spaceId)) this.closeOverlay()
+        else this.openThemeEditor(action.spaceId, action.anchor ? this.translateAnchor(sender, action.anchor) : undefined)
         break
       case 'ui.openSettings':
         this.app.openSettings()
@@ -1134,6 +1118,9 @@ export class Browser {
       case 'overlay.close':
         this.closeOverlay()
         break
+      case 'overlay.fit':
+        this.overlay.fit(action.height)
+        break
       case 'commandBar.submit': {
         const current = this.overlay.current
         this.closeOverlay()
@@ -1176,6 +1163,19 @@ export class Browser {
         setPermission(action.key, action.decision)
         if (this.overlay.current.kind === 'site-controls') void this.openSiteControls()
         break
+      case 'site.moreMenu': {
+        const site = await this.siteInfo(action.tabId)
+        Menu.buildFromTemplate([
+          {
+            label: 'Effacer les cookies et données du site',
+            enabled: !!site?.origin,
+            click: () => void this.dispatch({ type: 'site.clearData', tabId: action.tabId }),
+          },
+          { type: 'separator' },
+          { label: 'Réglages de Browsy…', click: () => void this.dispatch({ type: 'ui.openSettings' }) },
+        ]).popup({ window: this.win })
+        break
+      }
       case 'site.clearData': {
         const site = await this.siteInfo(action.tabId)
         const wc = this.views.get(action.tabId)?.webContents

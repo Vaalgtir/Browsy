@@ -1,43 +1,53 @@
-import type { SiteInfo } from '../../shared/ipc'
-import { IconCode, IconGear, IconLink, IconLock, IconTrash, IconWarning } from './icons'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import type { ExtensionInfo, OverlayState } from '../../shared/ipc'
+import type { Rect } from '../../shared/layout'
+import { useExtensionActions } from './extensionActions'
+import { IconClose, IconCode, IconInspect, IconLink, IconLock, IconMore, IconPlus, IconSearch, IconShield, IconWarning } from './icons'
+import { applyTheme } from './theme'
 import { browsy } from './useBrowser'
 
-/** Menu « Contrôles du site » ouvert depuis la barre d'URL (comme Arc). */
-export function SiteControls({ site }: { site: SiteInfo }) {
+/** Menu « Contrôles du site » ouvert depuis la barre d'URL, à la façon d'Arc : actions, extensions, réglages du site. */
+export function SiteControls({ overlay }: { overlay: Extract<OverlayState, { kind: 'site-controls' }> }) {
+  const { site } = overlay
   const dispatch = browsy().dispatch
   const zoom = Math.round(site.zoom * 100)
+  const ref = useFitToContent()
+  // Teinte du Space, comme la sidebar (variables posées sur le popover seul).
+  useLayoutEffect(() => {
+    if (ref.current) applyTheme(overlay.theme, ref.current)
+  }, [overlay.theme, ref])
+  const isWeb = /^https?:/.test(site.url)
   return (
-    <div className="popover site-controls" role="dialog" aria-label="Contrôles du site" onKeyDown={(e) => e.key === 'Escape' && dispatch({ type: 'overlay.close' })}>
-      <header className="site-header">
-        <span className="site-host">{site.host || site.url}</span>
-        {/^https?:/.test(site.url) && (
-          <span className={site.secure ? 'site-security secure' : 'site-security'}>
-            {site.secure ? <IconLock /> : <IconWarning />}
-            {site.secure ? 'Connexion sécurisée' : 'Connexion non sécurisée'}
-          </span>
-        )}
-      </header>
-
-      <div className="site-actions">
-        <button className="site-action" onClick={() => dispatch({ type: 'tab.copyUrl', id: site.tabId })}>
+    <div ref={ref} className="popover site-controls fit" role="dialog" aria-label="Contrôles du site" onKeyDown={(e) => e.key === 'Escape' && dispatch({ type: 'overlay.close' })}>
+      <div className="site-quick">
+        <button className="site-tile" title="Copier le lien" aria-label="Copier le lien" onClick={() => dispatch({ type: 'tab.copyUrl', id: site.tabId })}>
           <IconLink />
-          Copier le lien
         </button>
-        <button className="site-action" onClick={() => dispatch({ type: 'tab.copyUrl', id: site.tabId, markdown: true })}>
+        <button className="site-tile" title="Copier en Markdown" aria-label="Copier en Markdown" onClick={() => dispatch({ type: 'tab.copyUrl', id: site.tabId, markdown: true })}>
           <span className="md">M↓</span>
-          Markdown
+        </button>
+        <button className="site-tile" title="Outils de développement" aria-label="Outils de développement" onClick={() => dispatch({ type: 'tab.devtools', id: site.tabId })}>
+          <IconInspect />
         </button>
       </div>
 
+      {overlay.extensions.length > 0 && <Extensions extensions={overlay.extensions} partition={overlay.partition} anchor={overlay.anchor} />}
+
       <section className="site-section">
-        <div className="site-row">
-          <span className="site-label">Zoom</span>
-          <div className="stepper">
+        <h3>Réglages</h3>
+        <div className="setting-row">
+          <div className="setting-main">
+            <span className={zoom === 100 ? 'setting-icon' : 'setting-icon on'}>
+              <IconSearch />
+            </span>
+            <button className="setting-text" onClick={() => dispatch({ type: 'site.zoom', tabId: site.tabId, delta: 0 })} title="Revenir à la taille réelle">
+              <span className="setting-title">Zoom</span>
+              <span className="setting-state">{zoom} %</span>
+            </button>
+          </div>
+          <div className="setting-stepper">
             <button onClick={() => dispatch({ type: 'site.zoom', tabId: site.tabId, delta: -1 })} aria-label="Zoom arrière">
               −
-            </button>
-            <button className="stepper-value" onClick={() => dispatch({ type: 'site.zoom', tabId: site.tabId, delta: 0 })} title="Taille réelle">
-              {zoom} %
             </button>
             <button onClick={() => dispatch({ type: 'site.zoom', tabId: site.tabId, delta: 1 })} aria-label="Zoom avant">
               +
@@ -45,64 +55,133 @@ export function SiteControls({ site }: { site: SiteInfo }) {
           </div>
         </div>
         {site.host && (
-          <label className="site-row toggle-row">
-            <span className="site-label">
-              <IconCode />
-              Developer Mode
-            </span>
-            <Switch checked={site.devMode} onChange={() => dispatch({ type: 'devMode.toggle', host: site.host })} />
-          </label>
+          <SettingRow
+            icon={<IconCode />}
+            title="Developer Mode"
+            state={site.devMode ? 'Activé' : 'Désactivé'}
+            on={site.devMode}
+            onClick={() => dispatch({ type: 'devMode.toggle', host: site.host })}
+          />
         )}
+        {site.permissions.map((p) => (
+          <SettingRow
+            key={p.key}
+            icon={<IconShield />}
+            title={p.label}
+            state={p.decision === 'allow' ? 'Autorisé' : 'Bloqué'}
+            on={p.decision === 'allow'}
+            onClick={() => dispatch({ type: 'site.permission', origin: site.origin, key: p.key, decision: p.decision === 'allow' ? 'deny' : 'allow' })}
+            onReset={() => dispatch({ type: 'site.permission', origin: site.origin, key: p.key, decision: null })}
+          />
+        ))}
       </section>
 
-      {site.permissions.length > 0 && (
-        <section className="site-section">
-          <h3>Autorisations</h3>
-          {site.permissions.map((p) => (
-            <div key={p.key} className="site-row">
-              <span className="site-label">{p.label}</span>
-              <div className="segmented small">
-                <button
-                  className={p.decision === 'allow' ? 'segment active' : 'segment'}
-                  onClick={() => dispatch({ type: 'site.permission', origin: site.origin, key: p.key, decision: 'allow' })}
-                >
-                  Autoriser
-                </button>
-                <button
-                  className={p.decision === 'deny' ? 'segment active' : 'segment'}
-                  onClick={() => dispatch({ type: 'site.permission', origin: site.origin, key: p.key, decision: 'deny' })}
-                >
-                  Bloquer
-                </button>
-              </div>
-              <button className="icon-button small" title="Redemander" onClick={() => dispatch({ type: 'site.permission', origin: site.origin, key: p.key, decision: null })}>
-                ×
-              </button>
-            </div>
-          ))}
-        </section>
-      )}
-
       <footer className="site-footer">
-        {site.origin && (
-          <button className="footer-button danger" onClick={() => dispatch({ type: 'site.clearData', tabId: site.tabId })}>
-            <IconTrash />
-            Effacer les cookies et données du site
-          </button>
+        {isWeb ? (
+          <span className={site.secure ? 'site-security secure' : 'site-security'}>
+            {site.secure ? <IconLock /> : <IconWarning />}
+            {site.secure ? 'Sécurisé' : 'Non sécurisé'}
+          </span>
+        ) : (
+          <span />
         )}
-        <button className="footer-button" onClick={() => dispatch({ type: 'ui.openSettings' })}>
-          <IconGear />
-          Réglages de Browsy
+        <button className="site-more" aria-label="Plus d’options" title="Plus d’options" onClick={() => dispatch({ type: 'site.moreMenu', tabId: site.tabId })}>
+          <IconMore />
         </button>
       </footer>
     </div>
   )
 }
 
-function Switch({ checked, onChange }: { checked: boolean; onChange(): void }) {
+/** Ligne de réglage façon Arc : pastille ronde (pleine si actif), titre, état ; un clic bascule. */
+function SettingRow({ icon, title, state, on, onClick, onReset }: { icon: ReactNode; title: string; state: string; on: boolean; onClick(): void; onReset?(): void }) {
   return (
-    <button role="switch" aria-checked={checked} className={checked ? 'switch on' : 'switch'} onClick={onChange}>
-      <span className="switch-knob" />
-    </button>
+    <div className="setting-row">
+      <button className="setting-main" role="switch" aria-checked={on} onClick={onClick}>
+        <span className={on ? 'setting-icon on' : 'setting-icon'}>{icon}</span>
+        <span className="setting-text">
+          <span className="setting-title">{title}</span>
+          <span className="setting-state">{state}</span>
+        </span>
+      </button>
+      {onReset && (
+        <button className="setting-reset" title="Redemander à chaque visite" aria-label={`${title} : redemander à chaque visite`} onClick={onReset}>
+          <IconClose />
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Marges du popover dans sa vue, en haut et en bas (place de l'ombre) : voir `.popover`. */
+const POPOVER_INSET_Y = 10 + 28
+
+/** Signale la hauteur du contenu au process principal, qui ajuste la vue : ni vide en bas, ni défilement inutile. */
+function useFitToContent() {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let last = 0
+    const report = () => {
+      const height = el.scrollHeight + POPOVER_INSET_Y
+      if (height === last) return
+      last = height
+      void browsy().dispatch({ type: 'overlay.fit', height })
+    }
+    report()
+    // Le popover suit son contenu ; ses sections aussi, au cas où il serait bridé par la hauteur de la vue.
+    const observer = new ResizeObserver(report)
+    observer.observe(el)
+    for (const child of el.children) observer.observe(child)
+    return () => observer.disconnect()
+  }, [])
+  return ref
+}
+
+/**
+ * Extensions du profil, en tuiles d'icônes (nom en infobulle, badge comme dans Chrome).
+ * Leur popup s'ouvre sous le bouton des contrôles du site, une fois ce menu refermé.
+ */
+function Extensions({ extensions, partition, anchor }: { extensions: ExtensionInfo[]; partition: string; anchor: Rect }) {
+  const dispatch = browsy().dispatch
+  const { actionOf, activate } = useExtensionActions(partition)
+  return (
+    <section className="site-section">
+      <h3>Extensions</h3>
+      <div className="extension-grid">
+        {extensions.map((ext) => {
+          const action = actionOf(ext.id)
+          const label = action.title && action.title !== ext.name ? `${ext.name} — ${action.title}` : ext.name
+          return (
+            <button
+              key={ext.id}
+              className="extension-tile"
+              title={label}
+              aria-label={label}
+              onClick={() => {
+                void activate(ext.id, anchor)
+                void dispatch({ type: 'overlay.close' })
+              }}
+            >
+              <img src={action.iconUrl} width={20} height={20} alt="" draggable={false} />
+              {action.badge && (
+                <span className="extension-badge" style={{ background: action.badge.color }}>
+                  {action.badge.text}
+                </span>
+              )}
+            </button>
+          )
+        })}
+        <button
+          className="extension-tile add"
+          title="Ajouter depuis le Chrome Web Store"
+          aria-label="Ajouter une extension depuis le Chrome Web Store"
+          onClick={() => dispatch({ type: 'tab.new', url: 'https://chromewebstore.google.com/' })}
+        >
+          <IconPlus />
+        </button>
+      </div>
+    </section>
   )
 }

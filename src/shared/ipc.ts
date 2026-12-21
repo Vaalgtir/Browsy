@@ -66,14 +66,11 @@ export type BrowserAction =
   | { type: 'download.reveal'; id: string }
   | { type: 'download.clear' }
   | { type: 'devMode.toggle'; host: string }
-  | { type: 'extension.pin'; id: string; pinned: boolean }
   | { type: 'settings.update'; patch: Partial<Settings> }
   | { type: 'ui.sidebarWidth'; width: number; commit?: boolean }
   | { type: 'ui.toggleSidebar' }
   | { type: 'ui.commandBar'; mode: CommandBarMode }
   | { type: 'ui.siteControls'; anchor: Rect }
-  | { type: 'ui.extensionsMenu'; anchor: Rect }
-  | { type: 'extension.activate'; id: string }
   | { type: 'ui.openSettings' }
   | { type: 'archive.restore'; index: number }
   | { type: 'history.open'; url: string }
@@ -107,10 +104,10 @@ export interface SitePermission {
   decision: PermissionDecision
 }
 
+/** Extension du profil affiché qui a un bouton d'action (icône, popup). */
 export interface ExtensionInfo {
   id: string
   name: string
-  pinned: boolean
 }
 
 /** Contenu du menu « Contrôles du site ». */
@@ -125,24 +122,35 @@ export interface SiteInfo {
   permissions: SitePermission[]
 }
 
+/** Image d'une page affichée derrière Peek, et sa place dans la fenêtre. */
+export interface PeekBackdrop {
+  rect: Rect
+  src: string
+}
+
 /** Ce que l'overlay affiche. */
 export type OverlayState =
   | { kind: 'hidden' }
   | { kind: 'command-bar'; mode: CommandBarMode; initial: string; tabId: Id | null }
   | { kind: 'find'; tabId: Id; matches: number; activeMatch: number }
-  | { kind: 'site-controls'; site: SiteInfo }
-  | { kind: 'extensions'; extensions: ExtensionInfo[]; partition: string }
+  /** `anchor` : bouton des contrôles dans la fenêtre, où s'ancrent aussi les popups d'extensions. */
+  | { kind: 'site-controls'; site: SiteInfo; extensions: ExtensionInfo[]; partition: string; anchor: Rect; theme: SpaceTheme }
   | { kind: 'theme-editor'; spaceId: Id }
-  | { kind: 'peek'; url: string; title: string; loading: boolean }
+  /** `backdrop` : capture des pages affichées derrière Peek, floutée par l'overlay (une vue web ne se floute pas en CSS). */
+  | { kind: 'peek'; url: string; title: string; loading: boolean; backdrop?: PeekBackdrop[] }
 
 /** Actions propres à l'overlay. */
 export type OverlayAction =
   | { type: 'overlay.close' }
+  /** Hauteur du contenu d'un menu ancré (contrôles du site), pour que la vue l'épouse. */
+  | { type: 'overlay.fit'; height: number }
   | { type: 'commandBar.submit'; input: string; suggestion?: Suggestion }
   | { type: 'find.query'; text: string; forward: boolean; findNext: boolean }
   | { type: 'site.zoom'; tabId: Id; delta: number }
   | { type: 'site.permission'; origin: string; key: string; decision: PermissionDecision | null }
   | { type: 'site.clearData'; tabId: Id }
+  /** Menu « … » des contrôles du site : effacer les données, réglages de Browsy. */
+  | { type: 'site.moreMenu'; tabId: Id }
   | { type: 'peek.expand' }
   | { type: 'peek.close' }
 

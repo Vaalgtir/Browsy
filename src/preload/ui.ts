@@ -2,8 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { injectBrowserAction } from 'electron-chrome-extensions/browser-action'
 import type { LittleState, OverlayState, Toast, UiApi, UiEvent, UiState } from '../shared/ipc'
 
-// API browserAction (boutons d'extensions) pour la sidebar.
-if (location.search.includes('view=sidebar')) injectBrowserAction()
+// API browserAction (icônes, badges et popups d'extensions) pour les contrôles du site, dans l'overlay.
+if (location.search.includes('view=overlay')) injectBrowserAction()
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
   const handler = (_event: Electron.IpcRendererEvent, payload: T) => listener(payload)
@@ -24,6 +24,9 @@ const api: UiApi = {
   searchHistory: (query) => ipcRenderer.invoke('ui:history', query),
   commands: () => ipcRenderer.invoke('ui:commands'),
   onLittle: (listener) => subscribe<LittleState>('ui:little', listener),
+  importSources: () => ipcRenderer.invoke('ui:import-sources'),
+  importPreview: (source) => ipcRenderer.invoke('ui:import-preview', source),
+  runImport: (source, options) => ipcRenderer.invoke('ui:import-run', source, options),
 }
 
 contextBridge.exposeInMainWorld('browsy', api)

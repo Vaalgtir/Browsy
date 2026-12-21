@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, session, type Session, type WebContents } from 'electron'
+import { app, screen, session, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { ElectronChromeExtensions, type ChromeExtensionOptions } from 'electron-chrome-extensions'
 import { installChromeWebStore } from 'electron-chrome-web-store'
 import { DEFAULT_PROFILE_ID, type Id } from '../shared/model'
@@ -50,6 +50,7 @@ export class Profiles {
     installPermissionHandler(ses)
 
     const extensions = new ElectronChromeExtensions({ session: ses, ...this.hooks(profileId) })
+    extensions.on('browser-action-popup-created', setUpExtensionPopup)
     // Après le preload de la lib : correctifs de compatibilité (voir src/preload/compat.ts).
     const compatPreload = join(__dirname, '../preload/compat.js')
     ses.registerPreloadScript({ id: 'browsy-compat-frame', type: 'frame', filePath: compatPreload })
@@ -74,4 +75,46 @@ export class Profiles {
     for (const [id, context] of this.contexts) if ((await context).session === wc.session) return id
     return undefined
   }
+}
+
+/** Popup d'extension (PopupView d'electron-chrome-extensions) : ce que Browsy en utilise. */
+interface ExtensionPopup {
+  browserWindow?: BrowserWindow
+  on(event: 'will-move', listener: (position: { x: number; y: number }) => void): void
+}
+
+/** Durée du fondu d'apparition d'un popup d'extension : discret, comme un menu macOS. */
+const POPUP_FADE_MS = 140
+
+/**
+ * Popup d'extension (coins arrondis : voir patches/electron-chrome-extensions).
+ * - Il apparaît en fondu, une fois sa taille connue.
+ * - La lib le place d'après l'ancre sans regarder l'écran : un popup large (LastPass, 400 px)
+ *   ancré près du bord en sortirait. On le ramène dans la zone utile de l'écran de l'ancre.
+ */
+function setUpExtensionPopup(popup: ExtensionPopup): void {
+  const win = popup.browserWindow
+  if (win && !win.isDestroyed()) {
+    win.setOpacity(0)
+    win.once('show', () => fadeIn(win))
+  }
+  popup.on('will-move', (position) => {
+    const win = popup.browserWindow
+    if (!win || win.isDestroyed()) return
+    const { width, height } = win.getBounds()
+    const area = screen.getDisplayNearestPoint(position).workArea
+    const margin = 8
+    position.x = Math.max(area.x + margin, Math.min(position.x, area.x + area.width - width - margin))
+    position.y = Math.max(area.y + margin, Math.min(position.y, area.y + area.height - height - margin))
+  })
+}
+
+function fadeIn(win: BrowserWindow): void {
+  const start = Date.now()
+  const timer = setInterval(() => {
+    if (win.isDestroyed()) return clearInterval(timer)
+    const t = Math.min(1, (Date.now() - start) / POPUP_FADE_MS)
+    win.setOpacity(1 - (1 - t) ** 3)
+    if (t === 1) clearInterval(timer)
+  }, 16)
 }
