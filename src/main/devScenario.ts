@@ -71,6 +71,36 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       }
       console.log(`[scenario] toggle : ${await click()} → ${await click()} → ${await click()}`)
       await browser.dispatch({ type: 'overlay.close' })
+    } else if (name === 'tab-switcher') {
+      // ⌃Tab : trois onglets (A, B, C ouverts dans cet ordre), puis ⌃ maintenu + deux Tab, relâchement de ⌃.
+      const titles: string[] = []
+      for (const [label, color] of [['A', 'crimson'], ['B', 'seagreen'], ['C', 'royalblue']]) {
+        await browser.dispatch({ type: 'tab.new', url: `data:text/html,<title>Onglet ${label}</title><body style="margin:0;background:${color};font:120px sans-serif;color:white">${label}</body>` })
+        await delay(1200)
+        titles.push(browser.activeTabId ?? '')
+      }
+      const [a, b, c] = titles
+      const who = (id: string | null) => (id === a ? 'A' : id === b ? 'B' : id === c ? 'C' : String(id))
+      const releaseCtrl = () => views.overlay.sendInputEvent({ type: 'keyUp', keyCode: 'Control' })
+      browser.selectRelativeTab(1)
+      browser.selectRelativeTab(1)
+      await delay(500)
+      const shown = browser.overlayState()
+      console.log('[scenario] sélecteur :', shown.kind, shown.kind === 'tab-switcher' ? `surbrillance ${shown.index}, ordre ${shown.tabs.map((t) => t.title).join(' > ')}, miniatures ${shown.tabs.filter((t) => t.thumbnail).length}` : '')
+      console.log('[scenario] onglet actif pendant le parcours :', who(browser.activeTabId), '(attendu C)')
+      await shot(views.overlay, 'tab-switcher')
+      releaseCtrl()
+      await delay(600)
+      console.log('[scenario] après relâchement de ⌃ :', who(browser.activeTabId), '(attendu A), overlay', browser.overlayState().kind)
+      browser.selectRelativeTab(1)
+      releaseCtrl()
+      await delay(600)
+      console.log('[scenario] appui bref :', who(browser.activeTabId), '(attendu C), overlay', browser.overlayState().kind)
+      browser.selectRelativeTab(1)
+      await delay(400)
+      await browser.dispatch({ type: 'overlay.close' })
+      await delay(400)
+      console.log('[scenario] Échap :', who(browser.activeTabId), '(attendu C), overlay', browser.overlayState().kind)
     } else if (name === 'toast') {
       browser.copyUrl()
       await delay(500)

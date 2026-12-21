@@ -1711,6 +1711,79 @@ html[data-view='overlay'] .icon-button {
   background: rgba(0, 0, 0, 0.14);
 }
 
+.tab-switcher-scrim {
+  align-items: center;
+  padding-top: 0;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+/* Sélecteur ⌃Tab : grille de miniatures, comme ⌘Tab sous macOS. */
+.tab-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: min(1000px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 0.5px solid var(--surface-border);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.08);
+  scrollbar-width: none;
+}
+
+.tab-switcher-item {
+  width: 184px;
+  padding: 6px;
+  border-radius: 12px;
+  cursor: default;
+}
+
+.tab-switcher-item:hover {
+  background: color-mix(in srgb, var(--text, #000) 6%, transparent);
+}
+
+.tab-switcher-item.selected {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.tab-switcher-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text, #000) 5%, transparent);
+}
+
+.tab-switcher-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.tab-switcher-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 0 2px;
+  font-size: 12px;
+}
+
+.tab-switcher-label span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .command-bar {
   width: min(680px, calc(100vw - 48px));
   border-radius: 14px;

@@ -89,6 +89,11 @@ export interface BrowserOptions {
   spaceId?: Id
 }
 
+/** Délai avant d'afficher le sélecteur ⌃Tab : un appui bref change d'onglet sans le faire clignoter. */
+const TAB_SWITCHER_DELAY_MS = 140
+/** Largeur des miniatures du sélecteur ⌃Tab (en pixels de l'image). */
+const THUMBNAIL_WIDTH = 480
+
 /** Une fenêtre de Browsy : sidebar, pages, overlay. L'état est partagé par l'application. */
 export class Browser {
   readonly win: BrowserWindow
@@ -117,8 +122,10 @@ export class Browser {
   private toastSize = TOAST_SIZE
   /** URL de la notification « Lien copié » encore affichée (pour reconnaître un second ⌘⇧C). */
   private copiedUrlShown: string | null = null
-  /** Parcours ⌃Tab en cours : liste figée au premier appui, position, horodatages d'origine. */
-  private tabCycle: { order: Id[]; index: number; saved: Map<Id, number> } | null = null
+  /** Parcours ⌃Tab en cours : liste figée au premier appui, surbrillance, sélecteur affiché ou non. */
+  private tabCycle: { order: Id[]; index: number; timer: ReturnType<typeof setTimeout>; shown: boolean } | null = null
+  /** Dernière image connue de chaque onglet, pour le sélecteur ⌃Tab. */
+  private readonly thumbnails = new Map<Id, string>()
   /** Bouton « Contrôles du site » (coordonnées de la fenêtre) : ancre du menu et des popups d'extensions. */
   private siteControlsAnchor: Rect = { x: 200, y: 50, width: 28, height: 28 }
   /** Onglets qui ont joué un média dans cette session (contrôles dans la sidebar). */
@@ -217,7 +224,7 @@ export class Browser {
     this.win.on('enter-full-screen', () => this.updateChrome())
     this.win.on('leave-full-screen', () => this.updateChrome())
     this.win.on('resize', () => this.layoutPeek())
-    this.win.on('blur', () => this.endTabCycle())
+    this.win.on('blur', () => this.endTabCycle(false))
     this.win.on('closed', () => {
       this.floating.setEnabled(false)
       this.closePeek()
@@ -531,6 +538,7 @@ export class Browser {
     const location = locateTab(this.state, id)
     if (!tab || !location) return
     // Un onglet d'un autre Space : on bascule sur ce Space (sauf favoris, visibles partout dans le profil).
+    if (this.activeTabId && this.activeTabId !== id) void this.captureThumbnail(this.activeTabId)
     if (location.spaceId && location.spaceId !== this.spaceId) this.setSpace(location.spaceId)
     const space = this.space
     space.activeTabId = id
@@ -651,39 +659,71 @@ export class Browser {
   }
 
   /**
-   * ⌃Tab / ⌃⇧Tab : parcourt les onglets du plus récemment utilisé au plus ancien. Tant que ⌃ reste
-   * enfoncé, chaque appui avance dans la liste figée au premier appui ; au relâchement, seul
-   * l'onglet d'arrivée remonte en tête (les onglets traversés gardent leur rang).
+   * ⌃Tab / ⌃⇧Tab, comme ⌘Tab sous macOS : tant que ⌃ reste enfoncé, chaque appui déplace la
+   * surbrillance dans le sélecteur (onglets du plus récemment utilisé au plus ancien, liste figée
+   * au premier appui) ; l'onglet ne change qu'au relâchement de ⌃. Un appui bref n'affiche rien
+   * et revient directement à l'onglet précédent.
    */
   selectRelativeTab(delta: number): void {
     if (!this.tabCycle) {
       const order = recentTabOrder(this.state, this.spaceId)
       if (order.length < 2) return
-      const current = this.activeTabId ? order.indexOf(splitMembers(this.state, this.activeTabId).tabs.find((id) => order.includes(id)) ?? '') : -1
+      const active = this.activeTabId ? splitMembers(this.state, this.activeTabId).tabs.find((id) => order.includes(id)) : undefined
       // L'onglet actif en tête, même si son horodatage a été dépassé (ex. clic dans un autre panneau du split).
-      if (current > 0) order.unshift(...order.splice(current, 1))
-      this.tabCycle = { order, index: current === -1 ? -1 : 0, saved: new Map(order.map((id) => [id, this.state.tabs[id].lastActiveAt])) }
+      if (active) order.unshift(...order.splice(order.indexOf(active), 1))
+      const timer = setTimeout(() => void this.showTabSwitcher(), TAB_SWITCHER_DELAY_MS)
+      this.tabCycle = { order, index: active ? 0 : -1, timer, shown: false }
+      // Image fraîche de la page quittée, pendant qu'elle est encore affichée.
+      if (this.activeTabId) void this.captureThumbnail(this.activeTabId)
     }
     const cycle = this.tabCycle
-    const live = cycle.order.filter((id) => this.state.tabs[id])
-    if (!live.length) return this.endTabCycle()
-    cycle.order = live
     const from = cycle.index === -1 && delta > 0 ? -1 : Math.max(cycle.index, 0)
-    cycle.index = (((from + delta) % live.length) + live.length) % live.length
-    void this.selectTab(live[cycle.index])
+    cycle.index = (((from + delta) % cycle.order.length) + cycle.order.length) % cycle.order.length
+    if (cycle.shown && this.overlay.current.kind === 'tab-switcher') this.overlay.update({ ...this.overlay.current, index: cycle.index })
   }
 
-  /** Fin du parcours ⌃Tab (⌃ relâché, fenêtre quittée) : rend leur rang aux onglets traversés. */
-  endTabCycle(): void {
+  private async showTabSwitcher(): Promise<void> {
+    const cycle = this.tabCycle
+    if (!cycle || cycle.shown) return
+    cycle.shown = true
+    const tabs = cycle.order.flatMap((id) => {
+      const tab = this.state.tabs[id]
+      return tab ? [{ id, title: tabTitle(tab), url: tab.url, favicon: tab.favicon, thumbnail: this.thumbnails.get(id) }] : []
+    })
+    cycle.order = tabs.map((t) => t.id)
+    for (const id of this.thumbnails.keys()) if (!this.state.tabs[id]) this.thumbnails.delete(id)
+    cycle.index = Math.min(cycle.index, tabs.length - 1)
+    this.overlay.set({ kind: 'tab-switcher', tabs, index: cycle.index })
+  }
+
+  /**
+   * Fin du parcours ⌃Tab : ⌃ relâché ou clic sur un onglet (`commit`), Échap ou fenêtre quittée (annulation).
+   */
+  endTabCycle(commit = true): void {
     const cycle = this.tabCycle
     if (!cycle) return
     this.tabCycle = null
-    const landed = cycle.order[cycle.index]
-    for (const [id, at] of cycle.saved) {
-      const tab = this.state.tabs[id]
-      if (tab && id !== landed) tab.lastActiveAt = at
+    clearTimeout(cycle.timer)
+    const target = commit ? cycle.order[cycle.index] : undefined
+    if (target && this.state.tabs[target] && target !== this.activeTabId) void this.selectTab(target)
+    if (this.overlay.current.kind === 'tab-switcher') {
+      this.overlay.set({ kind: 'hidden' })
+      this.activeWebContents()?.focus()
     }
-    this.changed()
+  }
+
+  /** Miniature d'un onglet affiché, pour le sélecteur ⌃Tab (une vue masquée ne se capture pas). */
+  private async captureThumbnail(id: Id): Promise<void> {
+    const view = this.views.get(id)
+    if (!view || view.webContents.isDestroyed() || !this.views.shown.includes(id)) return
+    try {
+      const image = await view.webContents.capturePage()
+      if (image.isEmpty()) return
+      const small = image.resize({ width: THUMBNAIL_WIDTH, quality: 'good' })
+      this.thumbnails.set(id, `data:image/jpeg;base64,${small.toJPEG(72).toString('base64')}`)
+    } catch {
+      // Page en cours de destruction : on garde l'ancienne miniature.
+    }
   }
 
   togglePinActive(): void {
@@ -910,6 +950,7 @@ export class Browser {
 
   private closeOverlay(): void {
     const current = this.overlay.current
+    if (current.kind === 'tab-switcher') return this.endTabCycle(false)
     if (current.kind === 'find') this.views.get(current.tabId)?.webContents.stopFindInPage('clearSelection')
     if (current.kind === 'peek') this.closePeek()
     else this.overlay.set({ kind: 'hidden' })
@@ -1324,6 +1365,13 @@ export class Browser {
         break
       case 'overlay.close':
         this.closeOverlay()
+        break
+      case 'tabSwitcher.select':
+        if (this.tabCycle) {
+          const index = this.tabCycle.order.indexOf(action.tabId)
+          if (index !== -1) this.tabCycle.index = index
+          this.endTabCycle()
+        }
         break
       case 'overlay.fit':
         this.overlay.fit(action.height)

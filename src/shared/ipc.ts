@@ -162,6 +162,15 @@ export interface PeekBackdrop {
   src: string
 }
 
+/** Onglet proposé par le sélecteur ⌃Tab. `thumbnail` : dernière image connue de la page (data URL). */
+export interface SwitcherTab {
+  id: Id
+  title: string
+  url: string
+  favicon?: string
+  thumbnail?: string
+}
+
 /** Ce que l'overlay affiche. */
 export type OverlayState =
   | { kind: 'hidden' }
@@ -172,6 +181,8 @@ export type OverlayState =
   | { kind: 'theme-editor'; spaceId: Id }
   /** `backdrop` : capture des pages affichées derrière Peek, floutée par l'overlay (une vue web ne se floute pas en CSS). */
   | { kind: 'peek'; url: string; title: string; loading: boolean; backdrop?: PeekBackdrop[] }
+  /** Sélecteur ⌃Tab, affiché tant que ⌃ reste enfoncé ; `index` : onglet en surbrillance. */
+  | { kind: 'tab-switcher'; tabs: SwitcherTab[]; index: number }
 
 /** Actions propres à l'overlay. */
 export type OverlayAction =
@@ -187,6 +198,8 @@ export type OverlayAction =
   | { type: 'site.moreMenu'; tabId: Id }
   | { type: 'peek.expand' }
   | { type: 'peek.close' }
+  /** Clic sur un onglet du sélecteur ⌃Tab. */
+  | { type: 'tabSwitcher.select'; tabId: Id }
 
 /** Événements ponctuels envoyés à la sidebar. */
 export type UiEvent =
