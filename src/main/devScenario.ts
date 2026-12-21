@@ -162,6 +162,40 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       for (const url of ['https://github.com', 'https://www.wikipedia.org']) await browser.dispatch({ type: 'tab.new', url })
       await delay(5000)
       await shot(browser.win.webContents, name)
+    } else if (name === 'page-fullscreen') {
+      // Plein écran demandé par la page (touche F sur YouTube) : la vue doit couvrir toute la fenêtre.
+      await browser.dispatch({ type: 'tab.new', url: 'data:text/html,<body style="background:%23c00"><h1>video</h1></body>' })
+      await delay(1500)
+      const id = browser.activeTabId
+      const view = id ? browser.viewOf(id) : undefined
+      const report = (label: string) => {
+        const children = browser.win.contentView.children
+        console.log(`[scenario] ${name} ${label}`, JSON.stringify({ bounds: view?.getBounds(), window: browser.win.getContentSize(), top: view ? children.indexOf(view) === children.length - 1 : null, fullscreen: browser.win.isFullScreen() }))
+      }
+      report('avant')
+      await view?.webContents.executeJavaScript('document.body.requestFullscreen()', true)
+      await delay(2500)
+      report('pendant')
+      await view?.webContents.executeJavaScript('document.exitFullscreen()', true)
+      await delay(2500)
+      report('après')
+    } else if (name === 'dev-url') {
+      // Barre du Developer Mode (localhost) : clic sur l'URL, saisie, Entrée.
+      await browser.dispatch({ type: 'tab.new', url: 'http://localhost:5555/' })
+      await delay(1500)
+      const wc = browser.win.webContents
+      await wc.executeJavaScript(`document.querySelector('.dev-url')?.click()`)
+      await delay(300)
+      console.log(`[scenario] ${name} champ`, await wc.executeJavaScript(`(() => { const i = document.querySelector('input.dev-url-input'); return i ? { value: i.value, focused: document.activeElement === i, selected: i.selectionEnd - i.selectionStart } : null })()`))
+      wc.insertText('example.com')
+      await delay(200)
+      await shot(wc, name)
+      wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+      wc.sendInputEvent({ type: 'char', keyCode: '\r' })
+      wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+      await delay(3000)
+      const id = browser.activeTabId
+      console.log(`[scenario] ${name} après Entrée`, id && browser.viewOf(id)?.webContents.getURL(), 'champ encore là :', await wc.executeJavaScript(`!!document.querySelector('input.dev-url-input')`))
     } else if (name === 'ui') {
       await shot(browser.win.webContents, name)
     } else if (name === 'theme') {

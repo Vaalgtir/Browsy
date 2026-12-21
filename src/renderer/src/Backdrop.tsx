@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { UiState } from '../../shared/ipc'
 import { DEV_BAR_HEIGHT } from '../../shared/layout'
 import { IconCode, IconLock, IconReload, IconWarning } from './icons'
@@ -46,8 +46,16 @@ function DevBar({ state, id, url }: { state: UiState; id: string; url: string })
   }
   const dispatch = browsy().dispatch
   const [draft, setDraft] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const editing = draft !== null
   // Changer d'onglet abandonne la saisie en cours.
   useEffect(() => setDraft(null), [id])
+  // À l'ouverture du champ : focus et URL entière sélectionnée, pour la remplacer d'une frappe.
+  useEffect(() => {
+    if (!editing) return
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [editing])
   const submit = () => {
     const input = draft?.trim()
     setDraft(null)
@@ -63,10 +71,9 @@ function DevBar({ state, id, url }: { state: UiState; id: string; url: string })
       ) : (
         <input
           className="dev-url dev-url-input"
+          ref={inputRef}
           value={draft}
-          autoFocus
           spellCheck={false}
-          onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => setDraft(null)}
           onKeyDown={(e) => {
