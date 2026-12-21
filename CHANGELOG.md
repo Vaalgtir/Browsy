@@ -6,6 +6,8 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+## [0.1.4] — 2026-12-21
+
 ### Modifications
 
 - Le sélecteur ⌃Tab ne montre plus que les 5 onglets les plus récemment utilisés (l'onglet actuel compris).
