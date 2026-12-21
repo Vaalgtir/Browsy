@@ -15,6 +15,7 @@ import { buildMenu } from './menu'
 import { installPermissionHandler } from './permissions'
 import { Profiles, type ProfileContext } from './profiles'
 import { StateStore } from './store'
+import { discardPendingRestorations, flushRestorableState } from './windowRestoration'
 
 const ARCHIVE_CHECK_MS = 5 * 60 * 1000
 const MAX_CLOSED = 30
@@ -69,12 +70,14 @@ export class App {
     this.archiveStale()
     this.rebuildMenu()
     const browser = this.newWindow({ spaceId: this.state.activeSpaceId })
+    discardPendingRestorations()
     await browser.restore()
     if (!this.state.settings.arcImport && hasArcData()) setTimeout(() => void browser.offerArcImport(), 800)
     return browser
   }
 
   flush(): void {
+    flushRestorableState()
     this.store.saveNow(this.state)
     this.history.close()
   }

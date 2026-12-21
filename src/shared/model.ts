@@ -127,6 +127,11 @@ export interface PersistedState {
   activeSpaceId: Id
   archive: ArchivedTab[]
   settings: Settings
+  /**
+   * Fenêtre principale à sa dernière fermeture. Complète la restauration de macOS, qui retrouve son
+   * espace de bureau mais pas une taille fiable (voir windowRestoration).
+   */
+  mainWindow?: { fullscreen: boolean; bounds: { x: number; y: number; width: number; height: number } }
 }
 
 /** État « vivant » d'un onglet chargé (non persisté). */
