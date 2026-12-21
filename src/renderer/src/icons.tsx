@@ -1,13 +1,13 @@
 import type { SVGProps } from 'react'
 
-/** Icônes 16×16, trait 1.5px, couleur héritée (currentColor). */
+/** Icônes dessinées sur 16×16, affichées à 18 px (taille de barre d'outils macOS), couleur héritée (currentColor). */
 const base: SVGProps<SVGSVGElement> = {
-  width: 16,
-  height: 16,
+  width: 18,
+  height: 18,
   viewBox: '0 0 16 16',
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.5,
+  strokeWidth: 1.4,
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
   'aria-hidden': true,
@@ -39,23 +39,23 @@ export const IconPlus = () => (
 )
 
 export const IconClose = () => (
-  <svg {...base} width={12} height={12} viewBox="0 0 12 12">
+  <svg {...base} width={14} height={14} viewBox="0 0 12 12">
     <path d="M3 3l6 6M9 3l-6 6" />
   </svg>
 )
 
 export const IconChevron = ({ open }: { open: boolean }) => (
-  <svg {...base} width={12} height={12} viewBox="0 0 12 12" className={open ? 'chevron open' : 'chevron'}>
+  <svg {...base} width={14} height={14} viewBox="0 0 12 12" className={open ? 'chevron open' : 'chevron'}>
     <path d="M4.5 3 7.5 6l-3 3" />
   </svg>
 )
 
 /**
- * Dossier façon Arc, un peu plus grand que les autres icônes (20 px) : un onglet foncé derrière,
+ * Dossier façon Arc, plus grand que la case d'icône (24 px) pour compenser ses marges : un onglet foncé derrière,
  * une façade claire devant, qui bascule quand le dossier s'ouvre.
  */
 export const IconFolder = ({ open = false }: { open?: boolean }) => (
-  <svg {...base} width={20} height={20} strokeWidth={1.3}>
+  <svg {...base} width={24} height={24} strokeWidth={1.1}>
     {open ? (
       <>
         <path
@@ -79,7 +79,7 @@ export const IconFolder = ({ open = false }: { open?: boolean }) => (
 )
 
 export const IconSpeaker = ({ muted }: { muted: boolean }) => (
-  <svg {...base} width={14} height={14}>
+  <svg {...base} width={16} height={16}>
     <path d="M3 6h2l3-2.5v9L5 10H3z" />
     {muted ? <path d="M11 6.5l3 3M14 6.5l-3 3" /> : <path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.8a6 6 0 0 1 0 8.4" />}
   </svg>
@@ -92,7 +92,7 @@ export const IconDownload = () => (
 )
 
 export const IconReturn = () => (
-  <svg {...base} width={12} height={12} viewBox="0 0 12 12">
+  <svg {...base} width={14} height={14} viewBox="0 0 12 12">
     <path d="M4 3 1.5 5.5 4 8M1.5 5.5h6A3 3 0 0 1 10.5 8.5v0" />
   </svg>
 )
@@ -126,13 +126,13 @@ export const IconTabs = () => (
 )
 
 export const IconArrowUp = () => (
-  <svg {...base} width={12} height={12} viewBox="0 0 12 12">
+  <svg {...base} width={14} height={14} viewBox="0 0 12 12">
     <path d="M6 9.5v-7M3 5.5l3-3 3 3" />
   </svg>
 )
 
 export const IconArrowDown = () => (
-  <svg {...base} width={12} height={12} viewBox="0 0 12 12">
+  <svg {...base} width={14} height={14} viewBox="0 0 12 12">
     <path d="M6 2.5v7M3 6.5l3 3 3-3" />
   </svg>
 )
@@ -195,14 +195,14 @@ export const IconShield = () => (
 )
 
 export const IconLock = () => (
-  <svg {...base} width={12} height={12} viewBox="0 0 16 16">
+  <svg {...base} width={14} height={14} viewBox="0 0 16 16">
     <rect x="3.5" y="7" width="9" height="7" rx="1.5" />
     <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
   </svg>
 )
 
 export const IconWarning = () => (
-  <svg {...base} width={12} height={12} viewBox="0 0 16 16">
+  <svg {...base} width={14} height={14} viewBox="0 0 16 16">
     <path d="M8 2.5 14 13H2zM8 6.5v3M8 11.3h.01" />
   </svg>
 )
@@ -214,39 +214,39 @@ export const IconCheck = () => (
 )
 
 export const IconTrash = () => (
-  <svg {...base} width={14} height={14}>
+  <svg {...base} width={16} height={16}>
     <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
   </svg>
 )
 
 export const IconGear = () => (
-  <svg {...base} width={14} height={14}>
+  <svg {...base} width={16} height={16}>
     <circle cx="8" cy="8" r="2.2" />
     <path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" />
   </svg>
 )
 
 export const IconSplit = () => (
-  <svg {...base} width={14} height={14}>
+  <svg {...base} width={16} height={16}>
     <rect x="2" y="3" width="12" height="10" rx="2" />
     <path d="M8 3v10" />
   </svg>
 )
 
 export const IconPlay = () => (
-  <svg {...base} width={14} height={14}>
+  <svg {...base} width={16} height={16}>
     <path d="M5 3.5v9l7.5-4.5z" fill="currentColor" />
   </svg>
 )
 
 export const IconPause = () => (
-  <svg {...base} width={14} height={14}>
+  <svg {...base} width={16} height={16}>
     <path d="M5.5 3.5v9M10.5 3.5v9" strokeWidth={2} />
   </svg>
 )
 
 export const IconExpand = () => (
-  <svg {...base} width={14} height={14}>
+  <svg {...base} width={16} height={16}>
     <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />
   </svg>
 )

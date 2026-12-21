@@ -5,7 +5,7 @@ import type { Browser } from './Browser'
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,toast-qr,floating,fullscreen,fullscreen-sidebar),
+ * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,toast-qr,floating,fullscreen,fullscreen-sidebar,sidebar-icons),
  * pour vérifier le rendu sans permission d'enregistrement d'écran.
  */
 export async function runScenarios(app: App, browser: Browser, names: string[], prefix: string): Promise<void> {
@@ -151,6 +151,17 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       }
       await shot(wc, 'swipe-mid')
       await delay(300)
+    } else if (name === 'sidebar-icons') {
+      // Taille des icônes de la sidebar : deux dossiers, des onglets avec favicon.
+      const spaceId = browser.uiState().persisted.activeSpaceId
+      for (const title of ['Roadtrip', 'Films']) {
+        await browser.dispatch({ type: 'folder.new', spaceId })
+        const folder = browser.uiState().persisted.spaces.find((sp) => sp.id === spaceId)?.pinned.find((n) => n.type === 'folder' && n.title !== 'Roadtrip')
+        if (folder) await browser.dispatch({ type: 'folder.rename', spaceId, id: folder.id, title })
+      }
+      for (const url of ['https://github.com', 'https://www.wikipedia.org']) await browser.dispatch({ type: 'tab.new', url })
+      await delay(5000)
+      await shot(browser.win.webContents, name)
     } else if (name === 'ui') {
       await shot(browser.win.webContents, name)
     } else if (name === 'theme') {
