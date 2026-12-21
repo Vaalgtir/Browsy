@@ -139,7 +139,20 @@ export class TabViews {
 
   /** Toutes les vues (fermeture de la fenêtre). */
   destroyAll(): void {
-    for (const id of [...this.views.keys()]) this.destroy(id)
+    // Appelé sur 'closed' : la fenêtre est déjà détruite, on ne touche plus à son contentView ni au layout.
+    if (!this.win.isDestroyed()) {
+      for (const id of [...this.views.keys()]) this.destroy(id)
+      return
+    }
+    for (const entry of this.views.values()) {
+      if (entry.view.webContents.isDestroyed()) continue
+      entry.profile.extensions?.removeTab(entry.view.webContents)
+      entry.view.webContents.close()
+    }
+    this.views.clear()
+    this.consoleCounts.clear()
+    this.shownIds = []
+    this.focusedId = null
   }
 
   /** Affiche un onglet, ou plusieurs côte à côte (Split View), et donne le focus à `focusId`. */
