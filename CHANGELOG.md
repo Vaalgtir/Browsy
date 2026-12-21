@@ -6,6 +6,8 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+## [0.1.2] — 2026-12-21
+
 ### Ajouts
 
 - Quand un téléchargement démarre, son icône part de l'endroit cliqué dans la page et file jusqu'au bouton Library, qui rebondit à son arrivée.
