@@ -560,7 +560,7 @@ function FolderRow({ folder, parentFolderId, index, ...props }: ListProps & { fo
         onDrop={dnd.commit}
       >
         <span className="row-icon">
-          <IconFolder />
+          <IconFolder open={folder.open} />
         </span>
         {edit.folder === folder.id ? (
           <InlineEdit

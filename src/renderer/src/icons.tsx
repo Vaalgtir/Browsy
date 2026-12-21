@@ -50,9 +50,24 @@ export const IconChevron = ({ open }: { open: boolean }) => (
   </svg>
 )
 
-export const IconFolder = () => (
-  <svg {...base}>
-    <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5A1.5 1.5 0 0 1 12.5 13h-9A1.5 1.5 0 0 1 2 11.5z" />
+/** Dossier façon Arc : un onglet derrière, une façade teintée devant, qui bascule quand il s'ouvre. */
+export const IconFolder = ({ open = false }: { open?: boolean }) => (
+  <svg {...base} strokeWidth={1.4}>
+    {open ? (
+      <>
+        <path d="M2.75 11.25v-7a1.5 1.5 0 0 1 1.5-1.5h2.2l1.4 1.5h3.4a1.5 1.5 0 0 1 1.5 1.5v1" />
+        <path
+          d="M4.75 7h8.6a.9.9 0 0 1 .85 1.2l-1.45 4.15a1.3 1.3 0 0 1-1.23.9H2.95a.9.9 0 0 1-.85-1.2l1.45-4.15A1.3 1.3 0 0 1 4.75 7z"
+          fill="currentColor"
+          fillOpacity={0.28}
+        />
+      </>
+    ) : (
+      <>
+        <path d="M2.75 6.5V4.25a1.5 1.5 0 0 1 1.5-1.5h2.2l1.4 1.5h3.9a1.5 1.5 0 0 1 1.5 1.5v1" />
+        <rect x={2.75} y={6} width={10.5} height={7.25} rx={1.75} fill="currentColor" fillOpacity={0.2} />
+      </>
+    )}
   </svg>
 )
 
