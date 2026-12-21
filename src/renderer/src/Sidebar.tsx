@@ -800,9 +800,12 @@ function BottomBar({ state, libraryOpen, onLibrary }: { state: UiState; libraryO
   const { spaces } = state.persisted
   const activeSpaceId = state.spaceId
   const downloading = state.downloads.some((d) => d.state === 'progressing')
+  const landed = useDownloadLanding(state.downloads[0]?.id)
   return (
     <nav className="bottom-bar">
-      <button className={`icon-button${libraryOpen ? ' pressed' : ''}`} onClick={onLibrary} aria-label="Library" title="Library : téléchargements, archive, historique">
+      <button
+        className={`icon-button library-button${libraryOpen ? ' pressed' : ''}${landed ? ' landed' : ''}`}
+        onClick={onLibrary} aria-label="Library" title="Library : téléchargements, archive, historique">
         <IconLibrary />
         {downloading && <span className="activity-dot" />}
       </button>
@@ -825,6 +828,27 @@ function BottomBar({ state, libraryOpen, onLibrary }: { state: UiState; libraryO
       </button>
     </nav>
   )
+}
+
+/** Délai avant le rebond du bouton Library : le temps que l'icône du téléchargement y arrive. */
+const LANDING_DELAY_MS = 800
+
+/** Vrai le temps du rebond, quand un nouveau téléchargement (nouvel id en tête de liste) atteint la Library. */
+function useDownloadLanding(latestId: string | undefined): boolean {
+  const known = useRef(latestId)
+  const [landed, setLanded] = useState(false)
+  useEffect(() => {
+    if (!latestId || latestId === known.current) return
+    known.current = latestId
+    setLanded(false)
+    const land = setTimeout(() => setLanded(true), LANDING_DELAY_MS)
+    const done = setTimeout(() => setLanded(false), LANDING_DELAY_MS + 450)
+    return () => {
+      clearTimeout(land)
+      clearTimeout(done)
+    }
+  }, [latestId])
+  return landed
 }
 
 // ── Redimensionnement ────────────────────────────────────────────────────

@@ -33,7 +33,7 @@ DNS (Cloudflare) : enregistrement `A browsy → 37.187.113.57`, proxifié (nuage
 
 1. **Vérifications** (macOS) : typecheck, tests, présence de la version dans `CHANGELOG.md`, build du site.
 2. **Release** : si le tag `v<version>` n'existe pas, compilation de Browsy.app et release GitHub (`Browsy-mac-arm64.zip`, `Browsy-<version>-mac-arm64.zip`, leurs `.sha256`, `CHANGELOG.md`, notes tirées du changelog).
-3. **Déploiement** : appel de l'API Coolify, attente de la fin, puis `GET /healthz` sur le domaine.
+3. **Déploiement**, seulement si une release vient d'être publiée ou si le push touche `site/`, `deploy/docker-compose.yml` ou `src/shared/changelog.ts` (lancement manuel : toujours) : appel de l'API Coolify, attente de la fin, puis `GET /healthz` sur le domaine.
 
 Environnement GitHub `production` :
 

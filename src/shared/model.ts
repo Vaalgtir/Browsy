@@ -357,6 +357,25 @@ export function visibleTabOrder(state: PersistedState, spaceId: Id): Id[] {
   return [...favoritesOf(state, space.profileId), ...pinned, ...today]
 }
 
+/**
+ * Onglets du Space (favoris, épinglés même dans un dossier fermé, du jour), du plus récemment
+ * utilisé au plus ancien, pour ⌃Tab. Un Split View compte une fois, via son membre le plus récent.
+ */
+export function recentTabOrder(state: PersistedState, spaceId: Id): Id[] {
+  const space = getSpace(state, spaceId)
+  if (!space) return []
+  const lastActive = (id: Id) => state.tabs[id]?.lastActiveAt ?? 0
+  const entries: Id[] = favoritesOf(state, space.profileId).filter((id) => state.tabs[id])
+  for (const node of walkNodes([...space.pinned, ...space.today])) {
+    if (node.type === 'tab') entries.push(node.id)
+    else if (node.type === 'split') {
+      const members = node.tabs.filter((id) => state.tabs[id])
+      if (members.length) entries.push(members.reduce((a, b) => (lastActive(b) > lastActive(a) ? b : a)))
+    }
+  }
+  return [...new Set(entries)].sort((a, b) => lastActive(b) - lastActive(a))
+}
+
 export function tabTitle(tab: TabRecord): string {
   return tab.customTitle || tab.title || tab.url
 }

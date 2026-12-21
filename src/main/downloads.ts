@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
-import { app, shell, type DownloadItem, type Session } from 'electron'
+import { app, shell, type DownloadItem, type Session, type WebContents } from 'electron'
 import type { DownloadInfo } from '../shared/ipc'
 
 const MAX_KEPT = 30
@@ -19,7 +19,11 @@ export class Downloads {
   private readonly items: DownloadInfo[] = []
   private readonly sessions = new WeakSet<Session>()
 
-  constructor(private readonly onChange: () => void) {}
+  constructor(
+    private readonly onChange: () => void,
+    /** Nouveau téléchargement, lancé par ce webContents (onglet, Peek…). */
+    private readonly onStart: (source: WebContents | undefined) => void = () => {},
+  ) {}
 
   list(): DownloadInfo[] {
     return this.items
@@ -28,10 +32,10 @@ export class Downloads {
   watch(ses: Session): void {
     if (this.sessions.has(ses)) return
     this.sessions.add(ses)
-    ses.on('will-download', (_event, item) => this.track(item))
+    ses.on('will-download', (_event, item, source) => this.track(item, source))
   }
 
-  private track(item: DownloadItem): void {
+  private track(item: DownloadItem, source: WebContents | undefined): void {
     const path = uniquePath(app.getPath('downloads'), item.getFilename())
     item.setSavePath(path)
     const info: DownloadInfo = {
@@ -46,6 +50,7 @@ export class Downloads {
     this.items.unshift(info)
     this.items.length = Math.min(this.items.length, MAX_KEPT)
     this.onChange()
+    this.onStart(source)
 
     item.on('updated', (_e, state) => {
       info.state = state === 'interrupted' ? 'interrupted' : 'progressing'

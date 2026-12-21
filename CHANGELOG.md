@@ -6,6 +6,16 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+## [0.1.2] — 2026-12-21
+
+### Ajouts
+
+- Quand un téléchargement démarre, son icône part de l'endroit cliqué dans la page et file jusqu'au bouton Library, qui rebondit à son arrivée.
+
+### Corrections
+
+- ⌃Tab parcourt les onglets du Space du plus récemment utilisé au plus ancien : un appui revient à l'onglet précédent, ⌃ maintenu et Tab répété remonte plus loin, ⌃⇧Tab repart dans l'autre sens. ⌥⌘↓ / ⌥⌘↑ suivent toujours l'ordre de la sidebar.
+
 ## [0.1.1] — 2026-12-21
 
 ### Modifications

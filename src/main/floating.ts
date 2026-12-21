@@ -35,7 +35,7 @@ export class Bubble {
 
   constructor(
     private readonly win: BrowserWindow,
-    kind: 'toast' | 'status' | 'update',
+    kind: 'toast' | 'status' | 'update' | 'fly',
     private readonly place: () => Rect,
   ) {
     this.view = createUiView(kind)

@@ -26,6 +26,7 @@ import {
   tabIdsIn,
   tabTitle,
   visibleTabOrder,
+  recentTabOrder,
   type Id,
   type PersistedState,
   type Space,
@@ -50,6 +51,11 @@ const TOAST_SIZE = { width: 300, height: 76 }
 const QR_TOAST_MS = 10_000
 const QR_TOAST_SIZE = { width: 320, height: 348 }
 const STATUS_SIZE = { width: 520, height: 34 }
+/** Durée du vol de l'icône vers la Library (doit couvrir l'animation de la vue « fly »). */
+const FLY_MS = 900
+/** Marge autour de la trajectoire : place pour l'icône et la courbe qui monte. */
+const FLY_MARGIN = 28
+const FLY_ARC = 90
 /** Pop-up de mise à jour, en bas à gauche de la page ; sa hauteur suit son contenu (update.fit). */
 const UPDATE_WIDTH = 360
 const UPDATE_MARGIN = 10
@@ -98,6 +104,10 @@ export class Browser {
   private readonly toastBubble: Bubble
   private readonly statusBubble: Bubble
   private readonly updateBubble: Bubble
+  private readonly flyBubble: Bubble
+  private flyRect: Rect = { x: 0, y: 0, width: 0, height: 0 }
+  private flyTimer: NodeJS.Timeout | null = null
+  private flyId = 0
   private updateHeight = 200
   private sidebarVisible = true
   private devBar = false
@@ -107,6 +117,8 @@ export class Browser {
   private toastSize = TOAST_SIZE
   /** URL de la notification « Lien copié » encore affichée (pour reconnaître un second ⌘⇧C). */
   private copiedUrlShown: string | null = null
+  /** Parcours ⌃Tab en cours : liste figée au premier appui, position, horodatages d'origine. */
+  private tabCycle: { order: Id[]; index: number; saved: Map<Id, number> } | null = null
   /** Bouton « Contrôles du site » (coordonnées de la fenêtre) : ancre du menu et des popups d'extensions. */
   private siteControlsAnchor: Rect = { x: 200, y: 50, width: 28, height: 28 }
   /** Onglets qui ont joué un média dans cette session (contrôles dans la sidebar). */
@@ -195,6 +207,7 @@ export class Browser {
       const { page } = this.views.currentLayout()
       return { x: page.x, y: page.y + page.height - STATUS_SIZE.height, width: Math.min(STATUS_SIZE.width, page.width), height: STATUS_SIZE.height }
     })
+    this.flyBubble = new Bubble(this.win, 'fly', () => this.flyRect)
     this.updateBubble = new Bubble(this.win, 'update', () => {
       const { card } = this.views.currentLayout()
       const height = Math.min(this.updateHeight, card.height)
@@ -204,6 +217,7 @@ export class Browser {
     this.win.on('enter-full-screen', () => this.updateChrome())
     this.win.on('leave-full-screen', () => this.updateChrome())
     this.win.on('resize', () => this.layoutPeek())
+    this.win.on('blur', () => this.endTabCycle())
     this.win.on('closed', () => {
       this.floating.setEnabled(false)
       this.closePeek()
@@ -439,6 +453,47 @@ export class Browser {
     this.toastTimer = setTimeout(() => this.toastBubble.hide(), 200)
   }
 
+  /**
+   * Téléchargement lancé : une icône part du clic dans la page et vole jusqu'au bouton Library.
+   * La vue ne couvre que la trajectoire, et seulement le temps du vol (elle intercepte les clics).
+   */
+  async flyDownload(source: WebContents): Promise<void> {
+    if (this.win.isDestroyed() || this.views.pageFullscreen) return
+    const from = this.views.downloadOrigin(source)
+    if (!from) return
+    const to = await this.libraryButtonCenter()
+    if (!to || this.win.isDestroyed()) return
+    const x = Math.round(Math.min(from.x, to.x) - FLY_MARGIN)
+    const y = Math.round(Math.max(0, Math.min(from.y, to.y) - FLY_ARC - FLY_MARGIN))
+    this.flyRect = { x, y, width: Math.round(Math.abs(from.x - to.x) + FLY_MARGIN * 2), height: Math.round(Math.max(from.y, to.y) + FLY_MARGIN - y) }
+    this.flyBubble.show()
+    const wc = this.flyBubble.view.webContents
+    const flight = { id: ++this.flyId, from: { x: from.x - x, y: from.y - y }, to: { x: to.x - x, y: to.y - y } }
+    if (this.flyTimer) clearTimeout(this.flyTimer)
+    // Le compte à rebours part de l'envoi : au premier vol, la vue finit à peine de charger.
+    const send = () => {
+      wc.send('ui:fly', flight)
+      if (this.flyTimer) clearTimeout(this.flyTimer)
+      this.flyTimer = setTimeout(() => this.flyBubble.hide(), FLY_MS)
+    }
+    if (wc.isLoading()) wc.once('did-finish-load', send)
+    else send()
+  }
+
+  /** Centre du bouton Library, ou le bas du bord de la sidebar quand elle est masquée. */
+  private async libraryButtonCenter(): Promise<{ x: number; y: number } | null> {
+    const [width, height] = this.win.getContentSize()
+    const { sidebarPosition } = this.state.settings
+    const edge = { x: sidebarPosition === 'left' ? 8 : width - 8, y: height - 24 }
+    if (!this.sidebarVisible) return edge
+    const point = (await this.win.webContents
+      .executeJavaScript(
+        `(() => { const r = document.querySelector('.bottom-bar .library-button')?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null })()`,
+      )
+      .catch(() => null)) as { x: number; y: number } | null
+    return point ?? edge
+  }
+
   private showStatus(url: string): void {
     this.statusBubble.view.webContents.send('ui:status', url)
     if (url) this.statusBubble.show()
@@ -587,11 +642,48 @@ export class Browser {
     if (id) void this.selectTab(id)
   }
 
-  selectRelativeTab(delta: number): void {
+  /** ⌥⌘↓ / ⌥⌘↑ : onglet voisin dans l'ordre de la sidebar. */
+  selectAdjacentTab(delta: number): void {
     const order = visibleTabOrder(this.state, this.spaceId)
     if (!order.length) return
     const i = this.activeTabId ? order.indexOf(this.activeTabId) : -1
     void this.selectTab(order[(i + delta + order.length) % order.length])
+  }
+
+  /**
+   * ⌃Tab / ⌃⇧Tab : parcourt les onglets du plus récemment utilisé au plus ancien. Tant que ⌃ reste
+   * enfoncé, chaque appui avance dans la liste figée au premier appui ; au relâchement, seul
+   * l'onglet d'arrivée remonte en tête (les onglets traversés gardent leur rang).
+   */
+  selectRelativeTab(delta: number): void {
+    if (!this.tabCycle) {
+      const order = recentTabOrder(this.state, this.spaceId)
+      if (order.length < 2) return
+      const current = this.activeTabId ? order.indexOf(splitMembers(this.state, this.activeTabId).tabs.find((id) => order.includes(id)) ?? '') : -1
+      // L'onglet actif en tête, même si son horodatage a été dépassé (ex. clic dans un autre panneau du split).
+      if (current > 0) order.unshift(...order.splice(current, 1))
+      this.tabCycle = { order, index: current === -1 ? -1 : 0, saved: new Map(order.map((id) => [id, this.state.tabs[id].lastActiveAt])) }
+    }
+    const cycle = this.tabCycle
+    const live = cycle.order.filter((id) => this.state.tabs[id])
+    if (!live.length) return this.endTabCycle()
+    cycle.order = live
+    const from = cycle.index === -1 && delta > 0 ? -1 : Math.max(cycle.index, 0)
+    cycle.index = (((from + delta) % live.length) + live.length) % live.length
+    void this.selectTab(live[cycle.index])
+  }
+
+  /** Fin du parcours ⌃Tab (⌃ relâché, fenêtre quittée) : rend leur rang aux onglets traversés. */
+  endTabCycle(): void {
+    const cycle = this.tabCycle
+    if (!cycle) return
+    this.tabCycle = null
+    const landed = cycle.order[cycle.index]
+    for (const [id, at] of cycle.saved) {
+      const tab = this.state.tabs[id]
+      if (tab && id !== landed) tab.lastActiveAt = at
+    }
+    this.changed()
   }
 
   togglePinActive(): void {
