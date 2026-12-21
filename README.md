@@ -230,7 +230,7 @@ Outils de développement et de test, tous facultatifs :
 | `BROWSY_LOAD_EXTENSION=<dossier>` | Charge une extension non empaquetée |
 | `BROWSY_ARC_EXTENSIONS=1` | Charge les extensions installées dans Arc (utilisé par `npm run dev:arc`) |
 | `BROWSY_CAPTURE=<préfixe>` | Enregistre des captures PNG de l'interface et de l'onglet, sans permission d'enregistrement d'écran |
-| `BROWSY_SCENARIO=<noms>` | Avec `BROWSY_CAPTURE` : scénarios de captures (`ui`, `site-controls`, `extensions`, `toast`, `floating`, `fullscreen`, `swipe`, `theme`, `settings`, `reset`, `private`, `little`, `peek`), séparés par des virgules |
+| `BROWSY_SCENARIO=<noms>` | Avec `BROWSY_CAPTURE` : scénarios de captures (`ui`, `site-controls`, `extensions`, `toast`, `floating`, `fullscreen`, `swipe`, `theme`, `settings`, `reset`, `onboarding`, `private`, `little`, `peek`), séparés par des virgules |
 | `BROWSY_PROBE_SCRIPT=<fichier.js>` | Avec `BROWSY_START_URL` et `BROWSY_CAPTURE` : exécute ce script dans la page, puis capture à nouveau |
 | `BROWSY_PROBE_CLICK=<x>,<y>` | Simule un clic dans la page après le script |
 | `BROWSY_DEBUG_SW=1` | Affiche la console des service workers des extensions |

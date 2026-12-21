@@ -35,14 +35,22 @@ const CATEGORIES: { key: keyof ImportOptions; label: string; hint: string; count
 
 const totalOf = (c: ImportCounts, key: keyof ImportOptions) => (key === 'spaces' ? c.spaces : c[key])
 
-export function ImportSection({ state }: { state: UiState }) {
+/** Onboarding du premier lancement : la même section, seule dans sa fenêtre, qu'on peut passer. */
+export interface OnboardingHandlers {
+  /** « Plus tard » ou import terminé. */
+  close(): void
+  /** « Ne plus demander ». */
+  decline(): void
+}
+
+export function ImportSection({ state, onboarding }: { state: UiState; onboarding?: OnboardingHandlers }) {
   const [step, setStep] = useState<Step>({ kind: 'source' })
   return (
     <>
-      <h1>Importer</h1>
+      {!onboarding && <h1>Importer</h1>}
       <div className="import-stage" style={{ '--noise': NOISE } as CSSProperties}>
         <StepDots current={step.kind === 'source' ? 0 : step.kind === 'data' ? 1 : 2} />
-        {step.kind === 'source' && <SourceStep onNext={(source) => setStep({ kind: 'data', source })} />}
+        {step.kind === 'source' && <SourceStep onboarding={onboarding} onNext={(source) => setStep({ kind: 'data', source })} />}
         {step.kind === 'data' && (
           <DataStep
             key={step.source.id}
@@ -52,7 +60,7 @@ export function ImportSection({ state }: { state: UiState }) {
             onDone={(counts) => setStep({ kind: 'done', source: step.source, counts })}
           />
         )}
-        {step.kind === 'done' && <DoneStep source={step.source} counts={step.counts} onClose={() => setStep({ kind: 'source' })} />}
+        {step.kind === 'done' && <DoneStep source={step.source} counts={step.counts} title={onboarding ? 'Tout est prêt' : 'Bienvenue dans Browsy'} onClose={() => (onboarding ? onboarding.close() : setStep({ kind: 'source' }))} />}
       </div>
     </>
   )
@@ -70,7 +78,7 @@ function StepDots({ current }: { current: number }) {
 
 // ── Étape 1 : navigateur source ──────────────────────────────────────────
 
-function SourceStep({ onNext }: { onNext(source: ImportSource): void }) {
+function SourceStep({ onboarding, onNext }: { onboarding?: OnboardingHandlers; onNext(source: ImportSource): void }) {
   const [sources, setSources] = useState<ImportSource[] | null>(null)
   const [selected, setSelected] = useState<ImportSourceId | null>(null)
   useEffect(() => {
@@ -86,8 +94,10 @@ function SourceStep({ onNext }: { onNext(source: ImportSource): void }) {
   const source = sources?.find((s) => s.id === selected)
   return (
     <div className="import-step">
-      <h2 className="import-title">D'où viens-tu ?</h2>
-      <p className="import-subtitle">Choisis le navigateur dont tu veux reprendre les données.</p>
+      <h2 className="import-title">{onboarding ? 'Bienvenue dans Browsy' : "D'où viens-tu ?"}</h2>
+      <p className="import-subtitle">
+        {onboarding ? 'Reprends tes Spaces, tes onglets et tes extensions là où tu les as laissés.' : 'Choisis le navigateur dont tu veux reprendre les données.'}
+      </p>
       <div className="import-sources" role="radiogroup" aria-label="Navigateur">
         {sources?.map((s) => (
           <button
@@ -111,10 +121,20 @@ function SourceStep({ onNext }: { onNext(source: ImportSource): void }) {
         ))}
       </div>
       <div className="import-actions">
+        {onboarding && (
+          <button className="import-secondary" onClick={onboarding.close}>
+            Plus tard
+          </button>
+        )}
         <button className="import-primary" disabled={!source} onClick={() => source && onNext(source)}>
           Continuer
         </button>
       </div>
+      {onboarding && (
+        <button className="import-skip" onClick={onboarding.decline}>
+          Ne plus demander
+        </button>
+      )}
     </div>
   )
 }
@@ -213,14 +233,14 @@ function DataStep({
 
 // ── Bilan ────────────────────────────────────────────────────────────────
 
-function DoneStep({ source, counts, onClose }: { source: ImportSource; counts: ImportCounts; onClose(): void }) {
+function DoneStep({ source, counts, title, onClose }: { source: ImportSource; counts: ImportCounts; title: string; onClose(): void }) {
   const lines = CATEGORIES.filter(({ key }) => totalOf(counts, key) > 0).map(({ count, summary }) => (summary ?? count)(counts))
   return (
     <div className="import-step done">
       <span className="import-done-badge">
         <IconCheck />
       </span>
-      <h2 className="import-title">Bienvenue dans Browsy</h2>
+      <h2 className="import-title">{title}</h2>
       <p className="import-subtitle">{lines.length ? `Repris depuis ${source.name} : ${lines.join(', ')}.` : `Rien de nouveau à reprendre depuis ${source.name}.`}</p>
       <div className="import-actions">
         <button className="import-primary" onClick={onClose}>

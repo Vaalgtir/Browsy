@@ -244,4 +244,6 @@ export interface UiApi {
   runImport(source: ImportSourceId, options: ImportOptions): Promise<ImportResult>
   /** Demande confirmation, puis efface tout et relance Browsy. false si annulé. */
   reset(): Promise<boolean>
+  /** Ferme l'onboarding ; decline : ne plus proposer l'import au lancement. */
+  closeOnboarding(decline: boolean): Promise<void>
 }

@@ -688,22 +688,9 @@ export class Browser {
 
   // ── Import Arc ──────────────────────────────────────────────────────────
 
-  /** Premier lancement : propose d'ouvrir l'import (section des réglages). */
-  async offerArcImport(): Promise<void> {
-    if (this.isPrivate) return
-    const { response } = await dialog.showMessageBox(this.win, {
-      type: 'question',
-      message: 'Reprendre tes données depuis Arc ?',
-      detail: "Spaces, onglets épinglés, favoris, extensions… Tu choisis ce que tu importes. Les données d'Arc ne sont pas modifiées.",
-      buttons: ['Choisir quoi importer…', 'Plus tard', 'Ne plus demander'],
-      defaultId: 0,
-      cancelId: 1,
-    })
-    if (response === 2) {
-      this.state.settings.arcImport = 'declined'
-      this.changed()
-    }
-    if (response === 0) this.app.openSettings('import')
+  /** Premier lancement : l'onboarding propose l'import depuis Arc. */
+  offerArcImport(): void {
+    if (!this.isPrivate) this.app.openOnboarding(this)
   }
 
   /** Importe depuis Arc les catégories choisies, puis installe les extensions retenues. */

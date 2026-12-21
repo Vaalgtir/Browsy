@@ -28,6 +28,7 @@ const api: UiApi = {
   importPreview: (source) => ipcRenderer.invoke('ui:import-preview', source),
   runImport: (source, options) => ipcRenderer.invoke('ui:import-run', source, options),
   reset: () => ipcRenderer.invoke('ui:reset'),
+  closeOnboarding: (decline) => ipcRenderer.invoke('ui:onboarding-close', decline),
 }
 
 contextBridge.exposeInMainWorld('browsy', api)

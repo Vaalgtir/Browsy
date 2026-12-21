@@ -149,6 +149,18 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       const { BrowserWindow } = await import('electron')
       const win = BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Réglages' || w.webContents.getURL().includes('view=settings'))
       if (win) await shot(win.webContents, name)
+    } else if (name === 'onboarding') {
+      // Fenêtre d'accueil du premier lancement : étape 1, puis étape 2 (sans lancer l'import).
+      app.openOnboarding(browser)
+      await delay(2500)
+      const { BrowserWindow } = await import('electron')
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=onboarding'))
+      if (win) {
+        await shot(win.webContents, 'onboarding-source')
+        await win.webContents.executeJavaScript("document.querySelector('.import-primary')?.click()")
+        await delay(1500)
+        await shot(win.webContents, 'onboarding-data')
+      }
     } else if (name === 'reset') {
       // Réglages > Réinitialiser : la page seulement (le bouton efface tout et relance).
       app.openSettings('reset')

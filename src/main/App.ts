@@ -43,6 +43,7 @@ export class App {
   private readonly loaded = new Map<Id, ProfileContext>()
   private lastFocused: Browser | null = null
   private settingsWindow: BrowserWindow | null = null
+  private onboardingWindow: BrowserWindow | null = null
   private privateCount = 0
   private changePending = false
 
@@ -73,7 +74,7 @@ export class App {
     const browser = this.newWindow({ spaceId: this.state.activeSpaceId })
     discardPendingRestorations()
     await browser.restore()
-    if (!this.state.settings.arcImport && hasArcData()) setTimeout(() => void browser.offerArcImport(), 800)
+    if (!this.state.settings.arcImport && hasArcData()) setTimeout(() => browser.offerArcImport(), 800)
     return browser
   }
 
@@ -215,9 +216,10 @@ export class App {
       this.store.scheduleSave(this.state)
       for (const browser of this.windows) browser.broadcast()
       for (const little of this.littles) little.broadcast()
-      const settings = this.settingsWindow?.webContents
       const reference = this.mainWindowIfAny()
-      if (settings && !settings.isDestroyed() && reference) settings.send('ui:state', reference.uiState())
+      for (const win of [this.settingsWindow, this.onboardingWindow]) {
+        if (win && !win.isDestroyed() && reference) win.webContents.send('ui:state', reference.uiState())
+      }
     })
   }
 
@@ -274,8 +276,50 @@ export class App {
     this.settingsWindow = win
   }
 
-  isSettingsWindow(wc: WebContents): boolean {
-    return this.settingsWindow?.webContents === wc
+  /** Fenêtre de réglages ou d'onboarding : elles agissent via la fenêtre principale. */
+  isAuxiliaryWindow(wc: WebContents): boolean {
+    return this.settingsWindow?.webContents === wc || this.onboardingWindow?.webContents === wc
+  }
+
+  // ── Onboarding (premier lancement) ──────────────────────────────────────
+
+  /** Premier lancement avec des données d'Arc : l'import des réglages, dans sa propre fenêtre. */
+  openOnboarding(parent: Browser): void {
+    if (this.onboardingWindow && !this.onboardingWindow.isDestroyed()) return this.onboardingWindow.focus()
+    const width = 620
+    const height = 640
+    const bounds = parent.win.getBounds()
+    const win = new BrowserWindow({
+      width,
+      height,
+      x: Math.round(bounds.x + (bounds.width - width) / 2),
+      y: Math.round(bounds.y + Math.max(0, (bounds.height - height) / 2)),
+      parent: parent.win,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      title: 'Bienvenue dans Browsy',
+      titleBarStyle: 'hiddenInset',
+      backgroundColor: '#00000000',
+      show: false,
+      webPreferences: { preload: join(__dirname, '../preload/ui.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+    })
+    loadUi(win.webContents, 'onboarding')
+    win.once('ready-to-show', () => win.show())
+    win.on('closed', () => {
+      this.onboardingWindow = null
+    })
+    this.onboardingWindow = win
+  }
+
+  /** Fermeture de l'onboarding ; « Ne plus demander » : plus de proposition au lancement. */
+  closeOnboarding(decline: boolean): void {
+    if (decline && !this.state.settings.arcImport) {
+      this.state.settings.arcImport = 'declined'
+      this.changed()
+    }
+    this.onboardingWindow?.close()
   }
 
   commands() {

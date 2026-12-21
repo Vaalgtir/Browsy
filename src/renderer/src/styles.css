@@ -2653,7 +2653,8 @@ html[data-view='settings'] {
   }
 }
 
-.settings-main .import-title {
+.settings-main .import-title,
+.onboarding .import-title {
   margin: 0;
   color: var(--import-ink);
   font-size: 28px;
@@ -2999,6 +3000,40 @@ html[data-view='settings'] {
   .import-source-check,
   .import-done-badge {
     animation: none;
+  }
+}
+
+/* ── Onboarding : l'import, seul dans sa fenêtre ─────────────────────── */
+
+.onboarding {
+  height: 100vh;
+}
+
+.onboarding .import-stage {
+  justify-content: center;
+  height: 100%;
+  padding-top: 40px;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-app-region: drag;
+}
+
+.onboarding .import-stage button,
+.onboarding .import-stage label {
+  -webkit-app-region: no-drag;
+}
+
+.import-skip {
+  margin-top: 14px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--import-ink) 50%, transparent);
+  font-size: 12.5px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .import-skip:hover {
+    color: var(--import-ink);
   }
 }
 
