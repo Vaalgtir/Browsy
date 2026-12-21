@@ -58,7 +58,8 @@ export function Library({ state, initialTab = 'downloads', onClose }: { state: U
           <IconClose />
         </button>
       </div>
-      <div className="segmented">
+      {/* La pastille active glisse d'un segment à l'autre. */}
+      <div className="segmented sliding" style={{ '--index': TABS.findIndex(([id]) => id === tab), '--count': TABS.length } as React.CSSProperties}>
         {TABS.map(([id, label]) => (
           <button key={id} className={tab === id ? 'segment active' : 'segment'} onClick={() => setTab(id)}>
             {label}
@@ -72,7 +73,7 @@ export function Library({ state, initialTab = 'downloads', onClose }: { state: U
         </label>
       )}
 
-      <div className="library-list">
+      <div className="library-list" key={tab}>
         {tab === 'downloads' &&
           (state.downloads.length ? (
             <>

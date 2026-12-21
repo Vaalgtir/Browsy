@@ -328,6 +328,14 @@ html[data-view='sidebar']::before,
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
+  animation: dot-in 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
 }
 
 /* Barre d'URL : domaine, extensions épinglées, copier le lien, contrôles du site. */
@@ -416,6 +424,12 @@ html[data-view='sidebar']::before,
   flex-shrink: 0;
   height: 0;
   margin-top: -8px;
+  border: 1.5px dashed transparent;
+  border-radius: 12px;
+  transition:
+    height 180ms var(--ease-out),
+    margin-top 180ms var(--ease-out),
+    border-color 180ms ease;
 }
 
 .favorites-empty.dropping {
@@ -423,10 +437,27 @@ html[data-view='sidebar']::before,
   place-items: center;
   height: 46px;
   margin-top: 0;
-  border: 1.5px dashed var(--sb-faint);
-  border-radius: 12px;
+  border-color: var(--sb-faint);
   color: var(--sb-muted);
   font-size: 12px;
+  animation: fade-up 220ms var(--ease-out);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+  }
+}
+
+.favorite-cell.entering {
+  animation: pop-in 320ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
 }
 
 .favorite-cell {
@@ -463,6 +494,7 @@ html[data-view='sidebar']::before,
   height: 6px;
   border-radius: 50%;
   background: var(--sb-muted);
+  animation: dot-in 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .favorite.drop-before {
@@ -489,6 +521,14 @@ input.favorite-rename {
   color: var(--text);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
   font: inherit;
+  animation: rename-pop 180ms var(--ease-out);
+}
+
+@keyframes rename-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.94);
+  }
 }
 
 /* ── Contenu du Space ─────────────────────────────────────────────────── */
@@ -552,6 +592,17 @@ input.favorite-rename {
   color: var(--sb-muted);
   opacity: 0;
   transition: opacity 100ms ease;
+}
+
+input.title.editing,
+input.space-title.editing {
+  animation: edit-in 150ms ease-out;
+}
+
+@keyframes edit-in {
+  from {
+    background-color: transparent;
+  }
 }
 
 input.space-title.editing {
@@ -652,6 +703,7 @@ input.space-title.editing {
   text-align: left;
   transition:
     background-color 120ms ease,
+    box-shadow 120ms ease,
     transform 120ms var(--ease-out);
 }
 
@@ -767,11 +819,80 @@ input.title.editing {
   transform: rotate(90deg);
 }
 
+/*
+ * Dépliage d'un dossier : la hauteur passe de 0fr à 1fr (aucune mesure en JS),
+ * le contenu descend légèrement en apparaissant. Repli un peu plus rapide que l'ouverture.
+ */
+.folder-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms var(--ease-out),
+    opacity 120ms ease;
+}
+
+.folder-body[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 260ms var(--ease-out),
+    opacity 200ms ease 40ms;
+}
+
 .folder-children {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
+  /* Élément de grille : sans ça, un titre long élargit le dossier au-delà de la sidebar. */
+  min-width: 0;
   padding-left: 16px;
+  /* Laisse dépasser les repères de dépôt et l'ombre de la ligne active. */
+  overflow: clip;
+  overflow-clip-margin: 3px;
+  transform: translateY(-6px);
+  transition: transform 200ms var(--ease-out);
+}
+
+.folder-body[data-open] > .folder-children {
+  transform: none;
+  transition-duration: 260ms;
+}
+
+/* Nouvelle ligne (onglet, dossier, Split View) : elle se fait sa place puis apparaît. */
+.row.entering {
+  animation: row-in 280ms var(--ease-out);
+}
+
+@keyframes row-in {
+  from {
+    height: 0;
+    min-height: 0;
+    margin-bottom: -2px;
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  60% {
+    opacity: 0.6;
+  }
+}
+
+/* Onglet fermé depuis la sidebar : il glisse, s'efface et laisse les autres remonter. */
+.row.closing,
+.today > .closing {
+  pointer-events: none;
+  animation: row-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes row-out {
+  to {
+    height: 0;
+    min-height: 0;
+    margin-bottom: -2px;
+    opacity: 0;
+    transform: translateX(-10px);
+  }
 }
 
 /* Split View : segments côte à côte dans une seule ligne. */
@@ -835,7 +956,30 @@ input.title.editing {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  animation: space-in 200ms var(--ease-out);
+  animation: space-in 220ms var(--ease-out);
+}
+
+@keyframes space-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Retour aux onglets après la Library. */
+.space-pager.returning {
+  animation: space-in 220ms var(--ease-out);
+}
+
+.library-list {
+  animation: list-in 180ms var(--ease-out);
+}
+
+@keyframes list-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
 }
 
 .library-header {
@@ -865,13 +1009,43 @@ input.title.editing {
   color: var(--sb-muted);
   font-size: 13px;
   font-weight: 500;
-  transition: background-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .segment.active {
   background: var(--sb-active);
   box-shadow: var(--sb-active-shadow);
   color: var(--sb-text);
+}
+
+/* Segments égaux : une seule pastille, qui glisse vers le segment choisi. */
+.segmented.sliding {
+  position: relative;
+}
+
+.segmented.sliding::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px - (var(--count) - 1) * 2px) / var(--count));
+  border-radius: 7px;
+  background: var(--sb-active);
+  box-shadow: var(--sb-active-shadow);
+  transform: translateX(calc(var(--index) * (100% + 2px)));
+  transition: transform 260ms var(--ease-out);
+}
+
+.segmented.sliding .segment {
+  position: relative;
+}
+
+.segmented.sliding .segment.active {
+  background: none;
+  box-shadow: none;
 }
 
 .library-search {
@@ -1723,13 +1897,47 @@ html[data-view='overlay'] .icon-button {
 /* ── Accessibilité ────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
-  .library {
+  .library,
+  .library-list,
+  .space-pager.returning,
+  .favorites-empty.dropping,
+  .media-card,
+  .settings-page {
     animation-name: fade-in;
+  }
+
+  .row.entering,
+  .favorite-cell.entering,
+  .activity-dot,
+  .favorite-dot,
+  input.favorite-rename {
+    animation: none;
+  }
+
+  .folder-body,
+  .folder-body[data-open],
+  .folder-children,
+  .segmented.sliding::before,
+  .favorites-empty,
+  .settings-tab {
+    transition: none;
+  }
+
+  .folder-children {
+    transform: none;
+  }
+
+  .settings-tab:active {
+    transform: none;
   }
 
   .floating-panel,
   .popover {
     animation-name: fade-in;
+  }
+
+  .site-controls > * {
+    animation: none;
   }
 
   @keyframes fade-in {
@@ -1795,6 +2003,14 @@ html[data-view='overlay'] .icon-button {
   border-radius: 11px;
   background: var(--sb-field);
   transition: transform 120ms var(--ease-out);
+  animation: media-in 300ms var(--ease-out);
+}
+
+@keyframes media-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
 }
 
 .media-card:active {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import type { BrowserAction, UiState } from '../../shared/ipc'
 import { SIDEBAR_MAX, SIDEBAR_MIN } from '../../shared/layout'
 import {
@@ -12,7 +12,6 @@ import {
   type TabLocation,
 } from '../../shared/model'
 import { Backdrop } from './Backdrop'
-import { ExtensionButtons } from './ExtensionButtons'
 import {
   IconBack,
   IconChevron,
@@ -49,10 +48,86 @@ interface DropTarget extends TabLocation {
 type Dispatch = (action: BrowserAction) => Promise<void>
 const dispatch: Dispatch = (action) => browsy().dispatch(action)
 
+// ── Animations d'entrée et de sortie ─────────────────────────────────────
+
+/** Délai pendant lequel un élément apparu compte comme nouveau : le temps que sa ligne soit montée. */
+const FRESH_MS = 400
+
+type IsFresh = (id: string) => boolean
+
+/**
+ * Repère les identifiants apparus depuis le rendu précédent (nouvel onglet, nouveau dossier…),
+ * pour que seules leurs lignes jouent l'animation d'entrée. Rien n'est nouveau au premier rendu,
+ * ni quand une ligne est simplement remontée (déplacement, retour de la Library).
+ */
+function useFresh(ids: readonly string[]): IsFresh {
+  const memory = useRef({ key: '', known: null as Set<string> | null, seen: new Map<string, number>() })
+  const m = memory.current
+  const key = ids.join('\n')
+  if (m.key !== key) {
+    const now = performance.now()
+    for (const [id, at] of m.seen) if (now - at > FRESH_MS) m.seen.delete(id)
+    if (m.known) for (const id of ids) if (!m.known.has(id)) m.seen.set(id, now)
+    if (ids.length) m.known = new Set(ids)
+    m.key = key
+  }
+  return (id) => {
+    const at = m.seen.get(id)
+    return at !== undefined && performance.now() - at < FRESH_MS
+  }
+}
+
+/** Vrai pour toute la vie de la ligne si elle était nouvelle à son montage (l'animation ne se rejoue pas). */
+function useEntering(fresh: boolean): boolean {
+  const [entering] = useState(fresh)
+  return entering
+}
+
+function allNodeIds(spaces: Space[]): string[] {
+  const ids: string[] = []
+  const walk = (nodes: SidebarNode[]) => {
+    for (const node of nodes) {
+      ids.push(node.id)
+      if (node.type === 'folder') walk(node.children)
+    }
+  }
+  for (const space of spaces) {
+    walk(space.pinned)
+    walk(space.today)
+  }
+  return ids
+}
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Joue l'animation de sortie (`.closing`) sur les éléments, puis lance l'action :
+ * la ligne se replie avant de disparaître de l'état.
+ */
+function leaveThen(elements: Element[], action: () => void, stagger = 0): void {
+  if (!elements.length || reducedMotion()) return action()
+  let done = false
+  const finish = () => {
+    if (done) return
+    done = true
+    action()
+    // Filet de sécurité : si l'élément est toujours là (action refusée), il réapparaît.
+    window.setTimeout(() => elements.forEach((el) => el.isConnected && el.classList.remove('closing')), 1500)
+  }
+  elements.forEach((el, i) => {
+    if (stagger) (el as HTMLElement).style.animationDelay = `${Math.min(i, 8) * stagger}ms`
+    el.classList.add('closing')
+  })
+  elements[elements.length - 1].addEventListener('animationend', finish, { once: true })
+  window.setTimeout(finish, 320 + Math.min(elements.length - 1, 8) * stagger)
+}
+
 interface DnD {
   drop: DropTarget | null
   setDrop(target: DropTarget | null): void
   commit(e: DragEvent): void
+  /** Ligne apparue à l'instant (voir `useFresh`). */
+  isFresh: IsFresh
 }
 
 interface Editing {
@@ -74,6 +149,8 @@ export function Sidebar({ floating = false }: { floating?: boolean }) {
   const [libraryTab, setLibraryTab] = useState<'downloads' | 'archive' | 'history'>('downloads')
   const [enterKey, setEnterKey] = useState(0)
   const [dragWidth, setDragWidth] = useState<number | null>(null)
+  /** La Library a déjà été fermée : la liste des onglets revient alors en glissant. */
+  const [pagerReturns, setPagerReturns] = useState(false)
   const sidebarRef = useRef<HTMLElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
 
@@ -97,6 +174,7 @@ export function Sidebar({ floating = false }: { floating?: boolean }) {
   const space = spaces.find((s) => s.id === activeSpaceId) ?? spaces[0]
 
   const spaceIndex = space ? spaces.indexOf(space) : -1
+  const isFresh = useFresh(allNodeIds(spaces))
 
   useSpaceSwipe(
     sidebarRef,
@@ -126,6 +204,7 @@ export function Sidebar({ floating = false }: { floating?: boolean }) {
   const dnd: DnD = {
     drop,
     setDrop,
+    isFresh,
     commit(e) {
       e.preventDefault()
       const id = e.dataTransfer.getData(DRAG_TYPE)
@@ -152,9 +231,17 @@ export function Sidebar({ floating = false }: { floating?: boolean }) {
       <Favorites state={state} space={space} dnd={dnd} edit={edit} />
 
       {libraryOpen ? (
-        <Library key={libraryTab} state={state} initialTab={libraryTab} onClose={() => setLibraryOpen(false)} />
+        <Library
+          key={libraryTab}
+          state={state}
+          initialTab={libraryTab}
+          onClose={() => {
+            setPagerReturns(true)
+            setLibraryOpen(false)
+          }}
+        />
       ) : (
-        <div className="space-pager">
+        <div className={pagerReturns ? 'space-pager returning' : 'space-pager'}>
           <div className="space-track" ref={trackRef}>
             {[spaces[spaceIndex - 1], space, spaces[spaceIndex + 1]].map(
               (pane, offset) =>
@@ -172,6 +259,7 @@ export function Sidebar({ floating = false }: { floating?: boolean }) {
         libraryOpen={libraryOpen}
         onLibrary={() => {
           setLibraryTab('downloads')
+          if (libraryOpen) setPagerReturns(true)
           setLibraryOpen((o) => !o)
         }}
       />
@@ -208,7 +296,13 @@ function SpacePane({ state, space, dnd, edit, position }: { state: UiState; spac
       <div className="today-divider">
         <span className="divider" />
         {space.today.length > 0 && (
-          <button className="clear-button" onClick={() => dispatch({ type: 'today.clear', spaceId: space.id })}>
+          <button
+            className="clear-button"
+            onClick={(e) => {
+              const rows = e.currentTarget.closest('.space-content')?.querySelectorAll('.today > *') ?? []
+              leaveThen([...rows], () => void dispatch({ type: 'today.clear', spaceId: space.id }), 22)
+            }}
+          >
             ↓ Effacer
           </button>
         )}
@@ -310,7 +404,6 @@ function UrlBar({ state }: { state: UiState }) {
       </button>
       {tab && (
         <div className="url-actions">
-          <ExtensionButtons state={state} />
           <button className="url-action" onClick={() => dispatch({ type: 'tab.copyUrl' })} aria-label="Copier le lien" title="Copier le lien (⌘⇧C)">
             <IconLink />
           </button>
@@ -327,6 +420,7 @@ function UrlBar({ state }: { state: UiState }) {
 
 function Favorites({ state, space, dnd, edit }: { state: UiState; space: Space; dnd: DnD; edit: Editing }) {
   const favorites = favoritesOf(state.persisted, space.profileId)
+  const isFresh = useFresh(favorites)
   const dragging = dnd.drop?.section === 'favorites'
   const columns = state.persisted.settings.sidebarWidth >= 330 ? 4 : 3
   const endTarget: DropTarget = { section: 'favorites', spaceId: space.id, index: -1, markerId: 'favorites-end', markerSide: 'after' }
@@ -347,7 +441,7 @@ function Favorites({ state, space, dnd, edit }: { state: UiState; space: Space; 
         const markerId = `fav-${id}`
         const active = state.activeTabId === id
         return (
-          <div key={id} className="favorite-cell">
+          <div key={id} className={isFresh(id) ? 'favorite-cell entering' : 'favorite-cell'}>
             <button
               className={`favorite${active ? ' active' : ''}${markerClass(dnd, markerId)}`}
               title={tabTitle(tab)}
@@ -450,10 +544,11 @@ function NodeList({ nodes, folderId, section, ...props }: ListProps & { nodes: S
 function FolderRow({ folder, parentFolderId, index, ...props }: ListProps & { folder: FolderNode; parentFolderId?: Id; index: number }) {
   const { space, dnd, edit } = props
   const markerId = `folder-${folder.id}`
+  const entering = useEntering(dnd.isFresh(folder.id))
   return (
     <div className="folder">
       <div
-        className={`row folder-row${markerClass(dnd, markerId)}`}
+        className={`row folder-row${entering ? ' entering' : ''}${markerClass(dnd, markerId)}`}
         onClick={() => dispatch({ type: 'folder.toggle', spaceId: space.id, id: folder.id })}
         onContextMenu={() => dispatch({ type: 'folder.contextMenu', spaceId: space.id, id: folder.id })}
         onDoubleClick={() => edit.set({ folder: folder.id })}
@@ -482,16 +577,18 @@ function FolderRow({ folder, parentFolderId, index, ...props }: ListProps & { fo
         )}
         <IconChevron open={folder.open} />
       </div>
-      {folder.open && (
+      {/* Toujours rendu : le contenu se déplie et se replie au lieu d'apparaître d'un coup. */}
+      <div className="folder-body" data-open={folder.open || undefined} inert={!folder.open}>
         <div className="folder-children">
           <NodeList nodes={folder.children} folderId={folder.id} section="pinned" {...props} />
         </div>
-      )}
+      </div>
     </div>
   )
 }
 
 function TabRow({ id, location, index, state, dnd, edit }: ListProps & { id: Id; location: TabLocation; index: number }) {
+  const entering = useEntering(dnd.isFresh(id))
   const tab = state.persisted.tabs[id]
   if (!tab) return null
   const live = state.live[id]
@@ -501,7 +598,15 @@ function TabRow({ id, location, index, state, dnd, edit }: ListProps & { id: Id;
   // Onglet épinglé parti de son URL d'origine : « Nom / page actuelle », comme Arc.
   const away = pinned && !!tab.pinnedUrl && tab.url !== tab.pinnedUrl
   const rootTitle = tab.customTitle || displayHost(tab.pinnedUrl ?? tab.url)
-  const classes = ['row', 'tab', active && 'active', !live && pinned && 'unloaded', live?.loading && 'loading'].filter(Boolean).join(' ')
+  const classes = ['row', 'tab', active && 'active', !live && pinned && 'unloaded', live?.loading && 'loading', entering && 'entering']
+    .filter(Boolean)
+    .join(' ')
+  // Un onglet du jour qu'on ferme se replie ; un épinglé n'est que déchargé et reste en place.
+  const close = (row: Element | null) => {
+    const action = () => void dispatch({ type: 'tab.close', id })
+    if (location.section === 'today' && row) leaveThen([row], action)
+    else action()
+  }
 
   return (
     <div
@@ -515,7 +620,7 @@ function TabRow({ id, location, index, state, dnd, edit }: ListProps & { id: Id;
       }}
       onDrop={dnd.commit}
       onMouseDown={(e) => e.button === 0 && edit.tab !== id && dispatch({ type: 'tab.select', id })}
-      onAuxClick={(e) => e.button === 1 && dispatch({ type: 'tab.close', id })}
+      onAuxClick={(e) => e.button === 1 && close(e.currentTarget)}
       onDoubleClick={() => pinned && edit.set({ tab: id })}
       onContextMenu={() => dispatch({ type: 'tab.contextMenu', id })}
     >
@@ -552,7 +657,7 @@ function TabRow({ id, location, index, state, dnd, edit }: ListProps & { id: Id;
         </RowButton>
       )}
       {(location.section === 'today' || live) && (
-        <RowButton label={location.section === 'today' ? "Fermer l'onglet" : 'Décharger'} onClick={() => dispatch({ type: 'tab.close', id })}>
+        <RowButton label={location.section === 'today' ? "Fermer l'onglet" : 'Décharger'} onClick={(e) => close(e.currentTarget.closest('.row'))}>
           <IconClose />
         </RowButton>
       )}
@@ -564,9 +669,10 @@ function TabRow({ id, location, index, state, dnd, edit }: ListProps & { id: Id;
 function SplitRow({ split, location, index, state, dnd }: ListProps & { split: SplitNode; location: TabLocation; index: number }) {
   const markerId = `split-${split.id}`
   const active = split.tabs.includes(state.activeTabId ?? '')
+  const entering = useEntering(dnd.isFresh(split.id))
   return (
     <div
-      className={`row split${active ? ' active' : ''}${markerClass(dnd, markerId)}`}
+      className={`row split${active ? ' active' : ''}${entering ? ' entering' : ''}${markerClass(dnd, markerId)}`}
       onDragOver={(e) => {
         const side = sideOf(e)
         acceptDrag(e, { ...location, index: side === 'before' ? index : index + 1, markerId, markerSide: side }, dnd)
@@ -598,7 +704,17 @@ function SplitRow({ split, location, index, state, dnd }: ListProps & { split: S
   )
 }
 
-function RowButton({ label, onClick, visible, children }: { label: string; onClick(): void; visible?: boolean; children: ReactNode }) {
+function RowButton({
+  label,
+  onClick,
+  visible,
+  children,
+}: {
+  label: string
+  onClick(e: MouseEvent<HTMLButtonElement>): void
+  visible?: boolean
+  children: ReactNode
+}) {
   return (
     <button
       className={visible ? 'row-button visible' : 'row-button'}
@@ -607,7 +723,7 @@ function RowButton({ label, onClick, visible, children }: { label: string; onCli
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation()
-        onClick()
+        onClick(e)
       }}
     >
       {children}
