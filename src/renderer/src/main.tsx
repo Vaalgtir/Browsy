@@ -1,6 +1,6 @@
 import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { StatusView, ToastView } from './Bubbles'
+import { DownloadFlightView, StatusView, ToastView } from './Bubbles'
 import { Little } from './Little'
 import { Onboarding } from './Onboarding'
 import { Overlay } from './Overlay'
@@ -12,7 +12,7 @@ import './styles.css'
 /**
  * La même page sert toutes les vues de l'interface, choisie par `?view=` :
  * sidebar (fenêtre, avec la carte de contenu), sidebar flottante, overlay
- * (Command bar, recherche, contrôles du site), notification, URL survolée,
+ * (Command bar, recherche, contrôles du site), notification, URL survolée, vol d'un téléchargement,
  * réglages, mini-fenêtre, onboarding, pop-up de mise à jour.
  */
 const params = new URLSearchParams(location.search)
@@ -25,6 +25,7 @@ const views: Record<string, ReactNode> = {
   overlay: <Overlay />,
   toast: <ToastView />,
   status: <StatusView />,
+  fly: <DownloadFlightView />,
   settings: <Settings />,
   little: <Little />,
   onboarding: <Onboarding />,

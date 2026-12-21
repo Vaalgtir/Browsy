@@ -29,7 +29,12 @@ interface Entry {
   profile: ProfileContext
   /** Fenêtre qui affiche l'onglet : change quand l'onglet passe dans une autre fenêtre. */
   owner: TabViews
+  /** Dernier clic dans la page (coordonnées de la vue) : départ de l'animation d'un téléchargement. */
+  pointer?: { x: number; y: number; at: number }
 }
+
+/** Au-delà, le clic est trop ancien pour avoir lancé le téléchargement : l'animation part du centre de la page. */
+const POINTER_FRESH_MS = 5000
 
 /**
  * La lib d'extensions associe chaque onglet à une fenêtre à son ajout, et son retrait
@@ -144,6 +149,19 @@ export class TabViews {
   idOf(wc: Electron.WebContents): Id | undefined {
     for (const [id, entry] of this.views) if (entry.view.webContents === wc) return id
     return undefined
+  }
+
+  /**
+   * Point de la fenêtre d'où part un téléchargement lancé par ce webContents :
+   * le dernier clic dans la page s'il est récent, sinon le centre de la page.
+   */
+  downloadOrigin(wc: Electron.WebContents): { x: number; y: number } | undefined {
+    const id = this.idOf(wc)
+    if (!id || !this.shownIds.includes(id)) return undefined
+    const entry = this.views.get(id)!
+    const bounds = entry.view.getBounds()
+    const pointer = entry.pointer && Date.now() - entry.pointer.at < POINTER_FRESH_MS ? entry.pointer : null
+    return pointer ? { x: bounds.x + pointer.x, y: bounds.y + pointer.y } : { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
   }
 
   /** Toutes les vues (fermeture de la fenêtre). */
@@ -280,6 +298,11 @@ export class TabViews {
     const ev = () => entry.owner.events
     const owner = () => entry.owner
     const live = () => ev().onLiveChange()
+    wc.on('input-event', (_e, input) => {
+      if (input.type !== 'mouseDown') return
+      const { x, y } = input as Electron.MouseInputEvent
+      entry.pointer = { x, y, at: Date.now() }
+    })
     wc.on('did-start-loading', live)
     wc.on('did-stop-loading', live)
     wc.on('audio-state-changed', live)

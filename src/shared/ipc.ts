@@ -198,6 +198,13 @@ export type UiEvent =
   /** Fenêtre de réglages : afficher une section (« import »…). */
   | { type: 'settings-section'; section: string }
 
+/** Trajet de l'icône d'un téléchargement qui vient de démarrer. */
+export interface DownloadFlight {
+  id: number
+  from: { x: number; y: number }
+  to: { x: number; y: number }
+}
+
 /** Petite notification (« Lien copié »). */
 export interface Toast {
   id: number
@@ -271,6 +278,8 @@ export interface UiApi {
   onOverlay(listener: (overlay: OverlayState) => void): () => void
   onToast(listener: (toast: Toast | null) => void): () => void
   onStatus(listener: (url: string) => void): () => void
+  /** Vol d'un téléchargement vers la Library (coordonnées de la vue « fly »). */
+  onFly(listener: (flight: DownloadFlight) => void): () => void
   searchHistory(query: string): Promise<HistoryItem[]>
   commands(): Promise<CommandInfo[]>
   onLittle(listener: (state: LittleState) => void): () => void

@@ -50,6 +50,11 @@ const TOAST_SIZE = { width: 300, height: 76 }
 const QR_TOAST_MS = 10_000
 const QR_TOAST_SIZE = { width: 320, height: 348 }
 const STATUS_SIZE = { width: 520, height: 34 }
+/** Durée du vol de l'icône vers la Library (doit couvrir l'animation de la vue « fly »). */
+const FLY_MS = 900
+/** Marge autour de la trajectoire : place pour l'icône et la courbe qui monte. */
+const FLY_MARGIN = 28
+const FLY_ARC = 90
 /** Pop-up de mise à jour, en bas à gauche de la page ; sa hauteur suit son contenu (update.fit). */
 const UPDATE_WIDTH = 360
 const UPDATE_MARGIN = 10
@@ -98,6 +103,10 @@ export class Browser {
   private readonly toastBubble: Bubble
   private readonly statusBubble: Bubble
   private readonly updateBubble: Bubble
+  private readonly flyBubble: Bubble
+  private flyRect: Rect = { x: 0, y: 0, width: 0, height: 0 }
+  private flyTimer: NodeJS.Timeout | null = null
+  private flyId = 0
   private updateHeight = 200
   private sidebarVisible = true
   private devBar = false
@@ -195,6 +204,7 @@ export class Browser {
       const { page } = this.views.currentLayout()
       return { x: page.x, y: page.y + page.height - STATUS_SIZE.height, width: Math.min(STATUS_SIZE.width, page.width), height: STATUS_SIZE.height }
     })
+    this.flyBubble = new Bubble(this.win, 'fly', () => this.flyRect)
     this.updateBubble = new Bubble(this.win, 'update', () => {
       const { card } = this.views.currentLayout()
       const height = Math.min(this.updateHeight, card.height)
@@ -437,6 +447,47 @@ export class Browser {
     this.toastBubble.view.webContents.send('ui:toast', null)
     // Laisse l'animation de sortie se jouer avant de retirer la vue.
     this.toastTimer = setTimeout(() => this.toastBubble.hide(), 200)
+  }
+
+  /**
+   * Téléchargement lancé : une icône part du clic dans la page et vole jusqu'au bouton Library.
+   * La vue ne couvre que la trajectoire, et seulement le temps du vol (elle intercepte les clics).
+   */
+  async flyDownload(source: WebContents): Promise<void> {
+    if (this.win.isDestroyed() || this.views.pageFullscreen) return
+    const from = this.views.downloadOrigin(source)
+    if (!from) return
+    const to = await this.libraryButtonCenter()
+    if (!to || this.win.isDestroyed()) return
+    const x = Math.round(Math.min(from.x, to.x) - FLY_MARGIN)
+    const y = Math.round(Math.max(0, Math.min(from.y, to.y) - FLY_ARC - FLY_MARGIN))
+    this.flyRect = { x, y, width: Math.round(Math.abs(from.x - to.x) + FLY_MARGIN * 2), height: Math.round(Math.max(from.y, to.y) + FLY_MARGIN - y) }
+    this.flyBubble.show()
+    const wc = this.flyBubble.view.webContents
+    const flight = { id: ++this.flyId, from: { x: from.x - x, y: from.y - y }, to: { x: to.x - x, y: to.y - y } }
+    if (this.flyTimer) clearTimeout(this.flyTimer)
+    // Le compte à rebours part de l'envoi : au premier vol, la vue finit à peine de charger.
+    const send = () => {
+      wc.send('ui:fly', flight)
+      if (this.flyTimer) clearTimeout(this.flyTimer)
+      this.flyTimer = setTimeout(() => this.flyBubble.hide(), FLY_MS)
+    }
+    if (wc.isLoading()) wc.once('did-finish-load', send)
+    else send()
+  }
+
+  /** Centre du bouton Library, ou le bas du bord de la sidebar quand elle est masquée. */
+  private async libraryButtonCenter(): Promise<{ x: number; y: number } | null> {
+    const [width, height] = this.win.getContentSize()
+    const { sidebarPosition } = this.state.settings
+    const edge = { x: sidebarPosition === 'left' ? 8 : width - 8, y: height - 24 }
+    if (!this.sidebarVisible) return edge
+    const point = (await this.win.webContents
+      .executeJavaScript(
+        `(() => { const r = document.querySelector('.bottom-bar .library-button')?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null })()`,
+      )
+      .catch(() => null)) as { x: number; y: number } | null
+    return point ?? edge
   }
 
   private showStatus(url: string): void {

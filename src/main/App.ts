@@ -51,7 +51,13 @@ export class App {
 
   constructor() {
     this.state = this.store.load()
-    this.downloads = new Downloads(() => this.changed())
+    this.downloads = new Downloads(
+      () => this.changed(),
+      (source) => {
+        const browser = source && this.windowFor(source)
+        if (browser) void browser.flyDownload(source)
+      },
+    )
     this.updater = new Updater(
       () => this.changed(),
       () => this.state.settings.autoUpdateCheck,
