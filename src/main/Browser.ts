@@ -91,6 +91,8 @@ export interface BrowserOptions {
 
 /** Délai avant d'afficher le sélecteur ⌃Tab : un appui bref change d'onglet sans le faire clignoter. */
 const TAB_SWITCHER_DELAY_MS = 140
+/** Le sélecteur ⌃Tab ne propose que les onglets les plus récents (l'actif compris). */
+const TAB_SWITCHER_MAX = 5
 /** Largeur des miniatures du sélecteur ⌃Tab (en pixels de l'image). */
 const THUMBNAIL_WIDTH = 480
 
@@ -660,7 +662,7 @@ export class Browser {
 
   /**
    * ⌃Tab / ⌃⇧Tab, comme ⌘Tab sous macOS : tant que ⌃ reste enfoncé, chaque appui déplace la
-   * surbrillance dans le sélecteur (onglets du plus récemment utilisé au plus ancien, liste figée
+   * surbrillance dans le sélecteur (les 5 onglets les plus récemment utilisés, liste figée
    * au premier appui) ; l'onglet ne change qu'au relâchement de ⌃. Un appui bref n'affiche rien
    * et revient directement à l'onglet précédent.
    */
@@ -671,6 +673,7 @@ export class Browser {
       const active = this.activeTabId ? splitMembers(this.state, this.activeTabId).tabs.find((id) => order.includes(id)) : undefined
       // L'onglet actif en tête, même si son horodatage a été dépassé (ex. clic dans un autre panneau du split).
       if (active) order.unshift(...order.splice(order.indexOf(active), 1))
+      order.splice(TAB_SWITCHER_MAX)
       const timer = setTimeout(() => void this.showTabSwitcher(), TAB_SWITCHER_DELAY_MS)
       this.tabCycle = { order, index: active ? 0 : -1, timer, shown: false }
       // Image fraîche de la page quittée, pendant qu'elle est encore affichée.
