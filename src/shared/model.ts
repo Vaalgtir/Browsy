@@ -115,6 +115,10 @@ export interface Settings {
   shortcuts: Record<string, string>
   /** Import depuis Arc déjà proposé. */
   arcImport?: 'done' | 'declined'
+  /** Recherche des mises à jour au lancement, puis toutes les 6 h. */
+  autoUpdateCheck: boolean
+  /** Version au dernier lancement : une version plus récente signale une mise à jour (pop-up « Nouveautés »). */
+  lastSeenVersion?: string
 }
 
 export interface PersistedState {
@@ -219,6 +223,7 @@ export function defaultSettings(): Settings {
     pinnedExtensions: {},
     autoPip: true,
     shortcuts: {},
+    autoUpdateCheck: true,
   }
 }
 

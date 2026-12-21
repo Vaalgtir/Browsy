@@ -16,6 +16,7 @@ import { installPermissionHandler } from './permissions'
 import { Profiles, type ProfileContext } from './profiles'
 import { resetAndRelaunch } from './reset'
 import { StateStore } from './store'
+import { Updater } from './updater'
 import { discardPendingRestorations, flushRestorableState } from './windowRestoration'
 
 const ARCHIVE_CHECK_MS = 5 * 60 * 1000
@@ -39,6 +40,7 @@ export class App {
   readonly closed: ClosedTab[] = []
   readonly windows = new Set<Browser>()
   readonly littles = new Set<LittleWindow>()
+  readonly updater: Updater
   private readonly profiles: Profiles
   private readonly loaded = new Map<Id, ProfileContext>()
   private lastFocused: Browser | null = null
@@ -50,6 +52,10 @@ export class App {
   constructor() {
     this.state = this.store.load()
     this.downloads = new Downloads(() => this.changed())
+    this.updater = new Updater(
+      () => this.changed(),
+      () => this.state.settings.autoUpdateCheck,
+    )
     this.profiles = new Profiles((profileId) => ({
       createTab: async (details) => {
         const browser = this.windowForProfile(profileId)
@@ -75,6 +81,13 @@ export class App {
     discardPendingRestorations()
     await browser.restore()
     if (!this.state.settings.arcImport && hasArcData()) setTimeout(() => browser.offerArcImport(), 800)
+    // Premier lancement d'une nouvelle version : pop-up des nouveautés, puis vérifications périodiques.
+    this.updater.announceUpdate(this.state.settings.lastSeenVersion)
+    if (this.state.settings.lastSeenVersion !== this.updater.state.current) {
+      this.state.settings.lastSeenVersion = this.updater.state.current
+      this.changed()
+    }
+    this.updater.start()
     return browser
   }
 
@@ -242,7 +255,27 @@ export class App {
   }
 
   rebuildMenu(): void {
-    buildMenu(() => this.focused(), this.state.settings.shortcuts, () => this.openSettings())
+    buildMenu(() => this.focused(), this.state.settings.shortcuts, {
+      openSettings: () => this.openSettings(),
+      checkUpdates: () => void this.checkUpdatesFromMenu(),
+    })
+  }
+
+  // ── Mises à jour ────────────────────────────────────────────────────────
+
+  /** Menu « Rechercher les mises à jour… » : la pop-up si une version existe, sinon un message. */
+  async checkUpdatesFromMenu(): Promise<void> {
+    const state = await this.updater.check()
+    if (state.status === 'available' && !state.error) {
+      state.dismissed = false
+      this.changed()
+      return
+    }
+    const options: Electron.MessageBoxOptions =
+      state.status === 'up-to-date'
+        ? { type: 'info', message: 'Browsy est à jour', detail: `Version ${state.current}, la plus récente.` }
+        : { type: 'warning', message: 'Recherche de mises à jour impossible', detail: state.error ?? '' }
+    await dialog.showMessageBox(options)
   }
 
   // ── Réglages ────────────────────────────────────────────────────────────

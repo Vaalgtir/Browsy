@@ -20,7 +20,11 @@ const EDIT_ROLES: MenuItemConstructorOptions[] = [
  * Menu de l'application, construit depuis le registre des commandes
  * avec les raccourcis personnalisés. Les commandes s'appliquent à la fenêtre active.
  */
-export function buildMenu(focused: () => Browser | undefined, overrides: Record<string, string>, openSettings: () => void): void {
+export function buildMenu(
+  focused: () => Browser | undefined,
+  overrides: Record<string, string>,
+  actions: { openSettings: () => void; checkUpdates: () => void },
+): void {
   const run = (fn: (b: Browser) => unknown) => () => {
     const browser = focused()
     if (browser) void fn(browser)
@@ -44,8 +48,9 @@ export function buildMenu(focused: () => Browser | undefined, overrides: Record<
       label: app.name,
       submenu: [
         { role: 'about', label: `À propos de ${app.name}` },
+        { label: 'Rechercher les mises à jour…', click: actions.checkUpdates },
         { type: 'separator' },
-        { label: 'Réglages…', accelerator: 'CmdOrCtrl+,', click: openSettings },
+        { label: 'Réglages…', accelerator: 'CmdOrCtrl+,', click: actions.openSettings },
         {
           label: 'Définir comme navigateur par défaut',
           type: 'checkbox',

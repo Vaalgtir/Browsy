@@ -3,11 +3,12 @@ import type { BrowserAction, CommandInfo, UiState } from '../../shared/ipc'
 import { DEFAULT_PROFILE_ID, newId, type LinkDestination, type LinkRule, type SearchEngineId, type Settings as SettingsData } from '../../shared/model'
 import { SEARCH_ENGINES } from '../../shared/search'
 import { IconClose, IconPlus } from './icons'
+import { AboutSection } from './AboutSection'
 import { ImportSection } from './ImportSection'
 import { ResetSection } from './ResetSection'
 import { browsy, useUiState } from './useBrowser'
 
-type Section = 'general' | 'profiles' | 'shortcuts' | 'links' | 'import' | 'advanced' | 'reset'
+type Section = 'general' | 'profiles' | 'shortcuts' | 'links' | 'import' | 'advanced' | 'reset' | 'about'
 
 const SECTIONS: [Section, string][] = [
   ['general', 'Général'],
@@ -17,6 +18,7 @@ const SECTIONS: [Section, string][] = [
   ['import', 'Importer'],
   ['advanced', 'Avancé'],
   ['reset', 'Réinitialiser'],
+  ['about', 'À propos'],
 ]
 
 const isSection = (value: string | null): value is Section => SECTIONS.some(([id]) => id === value)
@@ -57,6 +59,7 @@ export function Settings() {
           {section === 'import' && <ImportSection state={state} />}
           {section === 'advanced' && <Advanced state={state} />}
           {section === 'reset' && <ResetSection />}
+          {section === 'about' && <AboutSection state={state} />}
         </div>
       </main>
     </div>
