@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, dialog, net, screen, type WebContents } from 'electron'
 import QRCode from 'qrcode'
 import type { BrowserAction, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
+import { normalizeForMatch, pickCompletion } from '../shared/autocomplete'
 import { updatePopupKind } from '../shared/chromium'
 import { CARD_INSET, peekBounds, type Rect } from '../shared/layout'
 import {
@@ -1049,13 +1050,29 @@ export class Browser {
     const lower = q.toLowerCase()
     const results: Suggestion[] = []
     const looksLikeUrl = !/\s/.test(q) && (/^[a-z]+:\/\//i.test(q) || /^[^/\s]+\.[a-z]{2,}/i.test(q) || /^localhost/i.test(q))
+
+    // Complétion inline : le site le plus fréquenté dont l'adresse commence par le texte tapé passe en tête.
+    const candidates = this.isPrivate ? [] : this.app.history.completions(q, 8)
+    const completion = pickCompletion(q, candidates)
+    if (completion) {
+      results.push({ kind: 'url', title: normalizeForMatch(completion.url), subtitle: 'Site visité', url: completion.url, autocomplete: completion.text })
+    }
+    const engine = SEARCH_ENGINES[this.state.settings.searchEngine]
     if (looksLikeUrl) results.push({ kind: 'url', title: q, url: this.resolve(q) })
+    else results.push({ kind: 'search', title: q, subtitle: `Rechercher sur ${engine.name}`, url: this.resolve(q) })
 
     const openTabs = Object.values(this.state.tabs)
       .filter((t) => tabTitle(t).toLowerCase().includes(lower) || t.url.toLowerCase().includes(lower))
       .sort((a, b) => b.lastActiveAt - a.lastActiveAt)
       .slice(0, 4)
     for (const t of openTabs) results.push({ kind: 'tab', title: tabTitle(t), subtitle: 'Passer à cet onglet', url: t.url, tabId: t.id, favicon: t.favicon })
+
+    // Autres sites fréquentés qui commencent par le texte tapé.
+    const seen = new Set([...openTabs.map((t) => t.url), ...(completion ? [completion.url] : [])])
+    for (const c of candidates.filter((c) => c.isHost && !seen.has(c.url)).slice(0, 2)) {
+      seen.add(c.url)
+      results.push({ kind: 'history', title: normalizeForMatch(c.url), subtitle: c.url, url: c.url })
+    }
 
     // Commandes (« nouveau space », « réglages », « historique »…) et Spaces.
     const words = lower.split(/\s+/)
@@ -1071,14 +1088,13 @@ export class Browser {
     results.push(...commands.slice(0, 3))
 
     if (!this.isPrivate) {
-      const openUrls = new Set(openTabs.map((t) => t.url))
       for (const entry of this.app.history.search(q, 5)) {
-        if (!openUrls.has(entry.url)) results.push({ kind: 'history', title: entry.title || entry.url, subtitle: entry.url, url: entry.url })
+        if (seen.has(entry.url)) continue
+        seen.add(entry.url)
+        results.push({ kind: 'history', title: entry.title || entry.url, subtitle: entry.url, url: entry.url })
       }
     }
 
-    const engine = SEARCH_ENGINES[this.state.settings.searchEngine]
-    if (!looksLikeUrl) results.unshift({ kind: 'search', title: q, subtitle: `Rechercher sur ${engine.name}`, url: this.resolve(q) })
     for (const s of await this.searchSuggestions(q)) {
       if (s.toLowerCase() !== lower) results.push({ kind: 'search', title: s, url: engine.url(s) })
     }
