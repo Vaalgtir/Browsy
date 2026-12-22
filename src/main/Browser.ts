@@ -702,9 +702,13 @@ export class Browser {
     const others = this.views.shown.filter((x) => x !== id)
     let next: Id | undefined
     if (wasActive && !others.length) {
-      const order = tabIdsIn(space.today)
-      const i = order.indexOf(id)
-      next = i >= 0 ? (order[i + 1] ?? order[i - 1]) : order[0]
+      // On revient sur l'onglet utilisé juste avant ; à défaut, sur le voisin dans la liste du jour.
+      next = recentTabOrder(this.state, space.id).find((x) => x !== id)
+      if (!next) {
+        const order = tabIdsIn(space.today)
+        const i = order.indexOf(id)
+        next = i >= 0 ? (order[i + 1] ?? order[i - 1]) : order[0]
+      }
     }
 
     ;(this.app.ownerOf(id) ?? this).views.destroy(id)
