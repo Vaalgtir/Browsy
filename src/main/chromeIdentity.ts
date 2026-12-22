@@ -9,7 +9,7 @@ import { app, type Session, type WebContents } from 'electron'
  * On annonce les mêmes marques que Chrome via le protocole DevTools, onglet par onglet.
  *
  * On n'utilise PAS session.webRequest : ça désactiverait chrome.webRequest pour les
- * extensions (uBlock Origin, AdGuard…).
+ * extensions (bloqueurs de contenu…).
  */
 
 const CHROME_MAJOR = process.versions.chrome.split('.')[0]

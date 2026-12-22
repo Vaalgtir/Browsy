@@ -139,7 +139,7 @@ Browsy est un navigateur complet : il affiche les sites comme Google Chrome (mê
 ### Profils et extensions
 
 - **Profils** : chaque profil a sa propre session (cookies, connexions, stockage, extensions). Chaque Space est rattaché à un profil, ce qui permet par exemple un Space « Travail » connecté au compte Google pro. Réglages › Profils.
-- **Extensions Chrome** : installation (après confirmation des accès demandés) et suppression directement depuis le [Chrome Web Store](https://chromewebstore.google.com), popups, icônes épinglables dans la barre d'adresse. Testées : uBlock Origin, AdGuard, LastPass, Wappalyzer, Redux DevTools, entre autres.
+- **Extensions Chrome** : installation (après confirmation des accès demandés) et suppression directement depuis le [Chrome Web Store](https://chromewebstore.google.com), popups, icônes épinglables dans la barre d'adresse.
 - **Identité Chrome** : user-agent et Client Hints identiques à Google Chrome, pour que les sites (connexion Google notamment) ne refusent pas le navigateur.
 - **Permissions** : comme Chrome, Browsy demande avant d'autoriser un site à utiliser la caméra, le micro, la position, les notifications… et mémorise la réponse par site.
 

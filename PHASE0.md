@@ -8,10 +8,10 @@ Lancement : `npm run dev`. Pour les tests automatisés, `BROWSY_USER_DATA=<dossi
 
 | Point testé | Résultat |
 |---|---|
-| Chargement des 10 extensions Arc | ✅ toutes chargées, icônes affichées dans la sidebar |
-| AdGuard, LastPass (service worker MV3) | ✅ après le correctif `browser` → `chrome` ([src/preload/compat.ts](src/preload/compat.ts)) |
-| Nabla, Wappalyzer, Redux DevTools, Volume Master, Remove YouTube Shorts, LocatorJS | ✅ service workers démarrés sans erreur |
-| uBlock Origin, Cypress Recorder (MV2) | ✅ chargées (avertissement de dépréciation MV2) |
+| Chargement des extensions installées dans Arc | ✅ toutes chargées, icônes affichées dans la sidebar |
+| Extensions MV3 qui utilisent `browser` | ✅ après le correctif `browser` → `chrome` ([src/preload/compat.ts](src/preload/compat.ts)) |
+| Autres extensions MV3 | ✅ service workers démarrés sans erreur |
+| Extensions MV2 | ✅ chargées (avertissement de dépréciation MV2) |
 | Codecs H.264 / AAC / HEVC | ✅ supportés |
 | User-agent et Client Hints | ✅ identiques à Google Chrome 156 ([src/main/chromeIdentity.ts](src/main/chromeIdentity.ts)) |
 | « Continuer avec Google » (Pinterest) | ✅ après désactivation de FedCM, que Electron expose sans le sélecteur de compte (même choix que Brave) |
@@ -27,15 +27,14 @@ Lancement : `npm run dev`. Pour les tests automatisés, `BROWSY_USER_DATA=<dossi
 Lancer avec `npm run dev:arc`.
 
 **Extensions**
-- [x] Popups des icônes (LastPass, uBlock, AdGuard, Wappalyzer)
-- [ ] Remplissage automatique LastPass
-- [ ] Blocage des pubs (uBlock / AdGuard)
+- [x] Popups des icônes
+- [ ] Remplissage automatique des mots de passe
+- [ ] Blocage des pubs
 - [x] Installation et suppression d'une extension depuis chromewebstore.google.com
-- [ ] Menu clic droit des extensions (LastPass, AdGuard)
+- [ ] Menu clic droit des extensions
 
 **Dev**
 - [x] DevTools (⌥⌘I) qui s'ouvrent et restent ouverts sans perdre l'identité Chrome
-- [–] Redux DevTools, LocatorJS : plus utilisées, non testées
 - [ ] Serveur de dev sur `localhost` avec rechargement à chaud (HMR / WebSocket) — à voir à l'usage
 
 **Comptes et sécurité**
