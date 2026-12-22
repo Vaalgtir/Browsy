@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, net, screen, type WebContents } from 'electron'
 import QRCode from 'qrcode'
+import { focusTargetOf } from '../shared/windowFocus'
 import type { BrowserAction, DialogSpec, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
 import { normalizeForMatch, pickCompletion } from '../shared/autocomplete'
 import { updatePopupKind } from '../shared/chromium'
@@ -112,6 +113,10 @@ export class Browser {
   private readonly views: TabViews
   private readonly overlay: Overlay
   private readonly floating: FloatingSidebar
+  /** L'overlay a eu le focus après la page. */
+  private overlayFocused = false
+  /** Clic dans la barre latérale depuis que la fenêtre est redevenue active. */
+  private sidebarClicked = false
   private readonly toastBubble: Bubble
   private readonly statusBubble: Bubble
   private readonly updateBubble: Bubble
@@ -204,7 +209,10 @@ export class Browser {
       },
       onClosedByPage: (id) => this.closeTab(id),
       onHoverLink: (_id, url) => this.showStatus(url),
-      onFocusTab: (id) => this.focusPane(id),
+      onFocusTab: (id) => {
+        this.overlayFocused = false
+        this.focusPane(id)
+      },
       onPageFullscreen: () => this.updateChrome(),
       searchUrl: (q) => SEARCH_ENGINES[this.state.settings.searchEngine].url(q),
       shouldPeek: (id, url) => this.shouldPeek(id, url),
@@ -235,7 +243,19 @@ export class Browser {
     this.win.on('enter-full-screen', () => this.updateChrome())
     this.win.on('leave-full-screen', () => this.updateChrome())
     this.win.on('resize', () => this.layoutPeek())
-    this.win.on('blur', () => this.endTabCycle(false))
+    this.win.on('blur', () => {
+      this.sidebarClicked = false
+      this.endTabCycle(false)
+    })
+    this.win.on('focus', () => this.restoreContentFocus())
+    this.overlay.view.webContents.on('focus', () => {
+      this.overlayFocused = true
+    })
+    for (const wc of [this.win.webContents, this.floating.view.webContents]) {
+      wc.on('input-event', (_event, input) => {
+        if (input.type === 'mouseDown') this.sidebarClicked = true
+      })
+    }
     this.win.on('closed', () => {
       this.floating.setEnabled(false)
       this.closePeek()
@@ -383,6 +403,18 @@ export class Browser {
 
   overlayState(): OverlayState {
     return this.overlay.current
+  }
+
+  /**
+   * Sur macOS, Electron rend le focus à la vue principale (la barre latérale) dès que la fenêtre redevient
+   * active : retour d'une autre app, popup d'extension qui se ferme. La page, elle, se croit alors inactive :
+   * elle ne peut plus copier et certaines extensions ne la voient plus. On lui rend le focus, sauf clic dans la barre latérale.
+   */
+  private restoreContentFocus(): void {
+    if (this.sidebarClicked || this.win.isDestroyed() || !this.win.isFocused()) return
+    const target = focusTargetOf(this.overlay.current.kind, this.overlayFocused)
+    const wc = target === 'overlay' ? this.overlay.view.webContents : target === 'peek' ? this.peek?.view.webContents : this.activeWebContents()
+    if (wc && !wc.isDestroyed()) wc.focus()
   }
 
   private uiContents(): WebContents[] {

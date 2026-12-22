@@ -6,6 +6,11 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Corrections
+
+- Les extensions peuvent copier dans le presse-papier : leurs boutons « Copier » fonctionnent, sans redemander l'autorisation à chaque lancement.
+- La page retrouve le clavier quand on revient sur Browsy depuis une autre application ou qu'un popup d'extension se ferme. Avant, la barre latérale le gardait : la page se croyait inactive, ce qui pouvait bloquer la copie et certaines extensions.
+
 ## [0.2.0] — 2026-12-22
 
 ### ⚠️ Changements cassants
