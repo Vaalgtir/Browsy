@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { updatePopupKind } from '../../shared/chromium'
 import type { UpdateState } from '../../shared/ipc'
 import { IconCheck, IconClose, IconDownload, IconWarning } from './icons'
 import { browsy, useUiState } from './useBrowser'
@@ -24,13 +25,14 @@ export function UpdatePopup() {
 
   if (!state) return null
   const update = state.update
+  const chromium = updatePopupKind(update) === 'chromium'
   return (
     <div className="update-stage">
-      <div ref={ref} className="update-popup" role="dialog" aria-live="polite" aria-label="Mise à jour de Browsy">
+      <div ref={ref} className="update-popup" role="dialog" aria-live="polite" aria-label={chromium ? 'Mise à jour de Chromium' : 'Mise à jour de Browsy'}>
         <button className="update-close" aria-label="Fermer" title="Fermer" onClick={() => dispatch({ type: 'update.dismiss' })} disabled={update.status === 'installing'}>
           <IconClose />
         </button>
-        {update.status === 'updated' ? <Updated update={update} /> : <Available update={update} />}
+        {chromium ? <Chromium update={update} /> : update.status === 'updated' ? <Updated update={update} /> : <Available update={update} />}
       </div>
     </div>
   )
@@ -143,6 +145,39 @@ function Updated({ update }: { update: UpdateState }) {
           }}
         >
           Voir les nouveautés
+        </button>
+      </div>
+    </>
+  )
+}
+
+/** Chromium embarqué en retard sur la dernière release stable d'Electron : correctifs de sécurité à intégrer. */
+function Chromium({ update }: { update: UpdateState }) {
+  const { current, electron, upgrade } = update.chromium
+  if (!upgrade) return null
+  return (
+    <>
+      <div className="update-head">
+        <span className="update-icon warning">
+          <IconWarning />
+        </span>
+        <div className="update-title">
+          <strong>Chromium {upgrade.chrome} est disponible</strong>
+          <small>
+            Browsy embarque Chromium {current} (Electron {electron})
+          </small>
+        </div>
+      </div>
+      <p className="update-summary">
+        Correctifs de sécurité livrés par Electron {upgrade.electron}, à intégrer dans Browsy.
+      </p>
+      <div className="update-actions">
+        <span className="grow" />
+        <button className="update-button" onClick={() => dispatch({ type: 'update.dismiss' })}>
+          Fermer
+        </button>
+        <button className="update-button primary" onClick={() => dispatch({ type: 'tab.new', url: upgrade.pageUrl })}>
+          Voir la release Electron
         </button>
       </div>
     </>

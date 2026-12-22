@@ -48,6 +48,28 @@ export interface UpdateState {
   checkedAt: number | null
   /** Pop-up fermée par l'utilisateur. */
   dismissed: boolean
+  /** Version de Chromium embarquée, vérifiée en même temps que Browsy. */
+  chromium: ChromiumState
+}
+
+/**
+ * Chromium embarqué par Browsy (via Electron), comparé aux releases stables d'Electron :
+ * pour intégrer un Chromium plus récent et ses correctifs de sécurité, Browsy doit passer à cette version d'Electron.
+ */
+export interface ChromiumState {
+  /** Chromium embarqué. */
+  current: string
+  /** Electron qui le fournit. */
+  electron: string
+  /** Release stable d'Electron qui embarque un Chromium plus récent (null : à jour, ou pas encore vérifié). */
+  upgrade: { electron: string; chrome: string; date: string; pageUrl: string } | null
+  /** Dernière version stable de Chrome pour macOS, à titre indicatif : Electron la suit avec un décalage. */
+  chromeStable: string | null
+  checking: boolean
+  checkedAt: number | null
+  error: string | null
+  /** Pop-up Chromium fermée ; elle revient pour un Chromium plus récent. */
+  dismissed: boolean
 }
 
 export interface DownloadInfo {

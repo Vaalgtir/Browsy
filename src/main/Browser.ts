@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, dialog, net, screen, type WebContents } from 'electron'
 import QRCode from 'qrcode'
 import type { BrowserAction, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
+import { updatePopupKind } from '../shared/chromium'
 import { CARD_INSET, peekBounds, type Rect } from '../shared/layout'
 import {
   DEFAULT_PROFILE_ID,
@@ -399,10 +400,12 @@ export class Browser {
     })
   }
 
-  /** Pop-up de mise à jour : version disponible, téléchargement, ou nouveautés après une mise à jour. Pas en navigation privée. */
+  /**
+   * Pop-up de mise à jour : version disponible, téléchargement, nouveautés après une mise à jour,
+   * ou Chromium en retard sur la dernière release d'Electron. Pas en navigation privée.
+   */
   private syncUpdateBubble(): void {
-    const { status, dismissed } = this.app.updater.state
-    const shown = !this.isPrivate && !dismissed && (status === 'available' || status === 'downloading' || status === 'installing' || status === 'updated')
+    const shown = !this.isPrivate && updatePopupKind(this.app.updater.state) !== null
     if (shown) this.updateBubble.show()
     else this.updateBubble.hide()
   }
