@@ -238,13 +238,12 @@ export class Updater {
       const zip = release.assets.find((a) => a.name === ZIP_ASSET)
       const checksum = release.assets.find((a) => a.name === `${ZIP_ASSET}.sha256`)
       if (!zip) throw new Error(`${ZIP_ASSET} absent de la release ${version}`)
+      if (!checksum) throw new Error(`empreinte SHA-256 absente de la release ${version}`)
       tmp = await mkdtemp(join(tmpdir(), 'browsy-update-'))
       const zipPath = join(tmp, ZIP_ASSET)
       const sha = await this.download(zip.browser_download_url, zipPath)
-      if (checksum) {
-        const expected = (await fetchText(checksum.browser_download_url)).trim().split(/\s+/)[0]?.toLowerCase()
-        if (expected !== sha) throw new Error('empreinte SHA-256 différente de celle publiée')
-      }
+      const expected = (await fetchText(checksum.browser_download_url)).trim().split(/\s+/)[0]?.toLowerCase()
+      if (expected !== sha) throw new Error('empreinte SHA-256 différente de celle publiée')
       this.set({ status: 'installing', progress: 1 })
       const extracted = join(tmp, 'extrait')
       await run('/usr/bin/ditto', ['-x', '-k', zipPath, extracted])
