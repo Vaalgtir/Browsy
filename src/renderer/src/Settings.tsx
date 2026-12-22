@@ -4,6 +4,7 @@ import { DEFAULT_PROFILE_ID, newId, type LinkDestination, type LinkRule, type Se
 import { SEARCH_ENGINES } from '../../shared/search'
 import { IconClose, IconPlus } from './icons'
 import { AboutSection } from './AboutSection'
+import { WindowDialog } from './Dialog'
 import { ImportSection } from './ImportSection'
 import { ResetSection } from './ResetSection'
 import { browsy, useUiState } from './useBrowser'
@@ -62,6 +63,7 @@ export function Settings() {
           {section === 'about' && <AboutSection state={state} />}
         </div>
       </main>
+      <WindowDialog />
     </div>
   )
 }

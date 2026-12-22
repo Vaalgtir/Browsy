@@ -6,6 +6,15 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Modifications
+
+- Les demandes d'autorisation des sites (caméra, micro, position, cookies…) s'affichent dans un pop-up intégré sous la barre d'adresse, aux couleurs du Space, et non plus dans une fenêtre macOS. Le pop-up attend sur l'onglet qui a fait la demande et revient quand on y retourne ; Échap refuse sans mémoriser.
+- Les confirmations « Supprimer le Space », « Supprimer le profil » et le résultat de « Rechercher les mises à jour » s'affichent dans une boîte de dialogue de Browsy, au centre de la fenêtre (ou des Réglages), et non plus dans une fenêtre macOS.
+
+### Corrections
+
+- Les sites qui demandent la caméra, le micro, la position ou le presse-papiers affichent de nouveau la demande d'autorisation. Avant, ils voyaient ces accès comme déjà bloqués (la visio affichait « caméra bloquée ») et ne posaient jamais la question.
+
 ## [0.1.5] — 2026-12-22
 
 ### Ajouts

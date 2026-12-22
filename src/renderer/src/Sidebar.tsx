@@ -394,6 +394,17 @@ function UrlBar({ state }: { state: UiState }) {
   const tab = id ? state.persisted.tabs[id] : undefined
   const loading = id ? state.live[id]?.loading : false
   const controlsRef = useRef<HTMLButtonElement>(null)
+  // Signale où se trouve le bouton, pour y ancrer les demandes d'autorisation même menu fermé.
+  const reported = useRef('')
+  useLayoutEffect(() => {
+    const r = controlsRef.current?.getBoundingClientRect()
+    if (!r) return
+    const anchor = { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }
+    const key = JSON.stringify(anchor)
+    if (key === reported.current) return
+    reported.current = key
+    dispatch({ type: 'ui.siteControlsAnchor', anchor })
+  })
   const openControls = () => {
     const r = controlsRef.current?.getBoundingClientRect()
     if (r) dispatch({ type: 'ui.siteControls', anchor: { x: r.left, y: r.top, width: r.width, height: r.height } })

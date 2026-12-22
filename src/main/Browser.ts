@@ -1,7 +1,7 @@
 import { join } from 'node:path'
-import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, dialog, net, screen, type WebContents } from 'electron'
+import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, net, screen, type WebContents } from 'electron'
 import QRCode from 'qrcode'
-import type { BrowserAction, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
+import type { BrowserAction, DialogSpec, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
 import { normalizeForMatch, pickCompletion } from '../shared/autocomplete'
 import { updatePopupKind } from '../shared/chromium'
 import { CARD_INSET, peekBounds, type Rect } from '../shared/layout'
@@ -41,8 +41,9 @@ import { installArcExtensions } from './arcExtensions'
 import { countsOf, hasArcData, importArc, readArcData } from './arcImport'
 import { COMMANDS } from './commands'
 import { Bubble, FloatingSidebar, FLOATING_MARGIN, loadUi } from './floating'
+import { answerDialog, openDialog } from './dialogs'
 import { Overlay } from './Overlay'
-import { permissionsFor, setPermission } from './permissions'
+import { permissionsFor, setPermission, type PermissionAnswer, type PermissionPrompt } from './permissions'
 import { extensionsPathOf, partitionOf, type ProfileContext } from './profiles'
 import { TabViews } from './TabViews'
 import { adoptRestorableWindow } from './windowRestoration'
@@ -137,6 +138,11 @@ export class Browser {
   /** Onglets passés en Picture-in-Picture automatique. */
   private readonly pipTabs = new Set<Id>()
   private peek: { view: WebContentsView; profile: ProfileContext; fromId: Id; backdrop?: PeekBackdrop[] } | null = null
+  /** Demandes d'autorisation en attente de réponse, affichées une à une quand leur onglet est actif. */
+  private permissionRequests: { id: number; tabId: Id; prompt: PermissionPrompt; resolve: (answer: PermissionAnswer) => void }[] = []
+  private permissionRequestId = 0
+  /** Boîte de dialogue affichée dans l'overlay (id), annulée si un autre menu prend sa place. */
+  private dialogShown: number | null = null
 
   constructor(
     readonly app: App,
@@ -419,6 +425,97 @@ export class Browser {
   private onOverlayChange(overlay: OverlayState): void {
     for (const wc of this.uiContents()) wc.send('ui:overlay', overlay)
     if (overlay.kind !== 'peek') this.closePeek(false)
+    if (this.dialogShown !== null && (overlay.kind !== 'dialog' || overlay.dialog.id !== this.dialogShown)) answerDialog(this.dialogShown)
+    // Un menu se ferme : une demande d'autorisation qui attendait reprend sa place.
+    if (overlay.kind === 'hidden') this.showPermissionRequest()
+  }
+
+  /** Boîte de dialogue au centre de la fenêtre (à la place d'un dialogue de macOS) : index du bouton choisi. */
+  showDialog(spec: DialogSpec): Promise<number> {
+    if (this.win.isMinimized()) this.win.restore()
+    this.win.focus()
+    return openDialog(
+      spec,
+      (request) => {
+        if (this.dialogShown !== null) answerDialog(this.dialogShown)
+        this.overlay.set({ kind: 'dialog', dialog: request })
+        this.dialogShown = request.id
+      },
+      (id) => {
+        if (this.dialogShown !== id) return
+        this.dialogShown = null
+        const current = this.overlay.current
+        if (current.kind === 'dialog' && current.dialog.id === id) {
+          this.overlay.set({ kind: 'hidden' })
+          this.activeWebContents()?.focus()
+        }
+      },
+    )
+  }
+
+  // ── Demandes d'autorisation ─────────────────────────────────────────────
+
+  /** Un site de l'onglet `tabId` demande une permission : pop-up sous la barre d'adresse, réponse à la fermeture. */
+  askPermission(tabId: Id, wc: WebContents, prompt: PermissionPrompt): Promise<PermissionAnswer> {
+    return new Promise((resolve) => {
+      const id = ++this.permissionRequestId
+      // La page change ou se ferme avant la réponse : la demande tombe, sans rien mémoriser.
+      const drop = () => this.answerPermission(id, { decision: 'deny', rememberIt: false })
+      const onNavigate = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
+        if (details.isMainFrame && !details.isSameDocument) drop()
+      }
+      wc.on('did-start-navigation', onNavigate)
+      wc.once('destroyed', drop)
+      this.permissionRequests.push({
+        id,
+        tabId,
+        prompt,
+        resolve: (answer) => {
+          if (!wc.isDestroyed()) {
+            wc.off('did-start-navigation', onNavigate)
+            wc.off('destroyed', drop)
+          }
+          resolve(answer)
+        },
+      })
+      this.showPermissionRequest()
+    })
+  }
+
+  private answerPermission(id: number, answer: PermissionAnswer): void {
+    const request = this.permissionRequests.find((r) => r.id === id)
+    if (!request) return
+    this.permissionRequests = this.permissionRequests.filter((r) => r !== request)
+    request.resolve(answer)
+    const current = this.overlay.current
+    if (current.kind === 'permission' && current.requestId === id) {
+      this.overlay.set({ kind: 'hidden' })
+      this.activeWebContents()?.focus()
+    }
+  }
+
+  /**
+   * Affiche la première demande de l'onglet actif, si aucun autre menu n'occupe l'overlay ;
+   * masque le pop-up quand on change d'onglet (il revient au retour sur la page).
+   */
+  private showPermissionRequest(): void {
+    const current = this.overlay.current
+    if (current.kind !== 'hidden' && current.kind !== 'permission') return
+    const request = this.permissionRequests.find((r) => r.tabId === this.activeTabId)
+    if (!request) {
+      if (current.kind === 'permission') this.overlay.set({ kind: 'hidden' })
+      return
+    }
+    if (current.kind === 'permission' && current.requestId === request.id) return
+    const { host, label, icon } = request.prompt
+    this.overlay.set({ kind: 'permission', requestId: request.id, host, label, icon, theme: this.space.theme }, this.permissionAnchor())
+  }
+
+  /** Sous le bouton des contrôles du site ; sidebar masquée, en haut à gauche de la page. */
+  private permissionAnchor(): Rect {
+    if (this.sidebarVisible) return this.siteControlsAnchor
+    const { card } = this.views.currentLayout()
+    return { x: card.x + 8, y: card.y - 18, width: 28, height: 28 }
   }
 
   private sendEvent(event: UiEvent): void {
@@ -562,6 +659,7 @@ export class Browser {
     this.showTabs(tabs, split?.sizes, id)
     this.updateChrome()
     this.changed()
+    this.showPermissionRequest()
   }
 
   /** Affiche des onglets, avec Picture-in-Picture automatique pour la vidéo qu'on quitte. */
@@ -957,6 +1055,9 @@ export class Browser {
 
   private closeOverlay(): void {
     const current = this.overlay.current
+    if (current.kind === 'dialog') return answerDialog(current.dialog.id)
+    // Échap sur une demande d'autorisation : refusée cette fois, sans la mémoriser (comme Chrome).
+    if (current.kind === 'permission') return this.answerPermission(current.requestId, { decision: 'deny', rememberIt: false })
     if (current.kind === 'tab-switcher') return this.endTabCycle(false)
     if (current.kind === 'find') this.views.get(current.tabId)?.webContents.stopFindInPage('clearSelection')
     if (current.kind === 'peek') this.closePeek()
@@ -1300,6 +1401,10 @@ export class Browser {
         if (this.overlay.toggledOff((o) => o.kind === 'site-controls')) this.closeOverlay()
         else await this.openSiteControls(this.translateAnchor(sender, action.anchor))
         break
+      case 'ui.siteControlsAnchor':
+        // Seule la sidebar fixe compte : la flottante est masquée la plupart du temps.
+        if (sender === this.win.webContents) this.siteControlsAnchor = action.anchor
+        break
       case 'ui.themeEditor':
         if (this.overlay.toggledOff((o) => o.kind === 'theme-editor' && o.spaceId === action.spaceId)) this.closeOverlay()
         else this.openThemeEditor(action.spaceId, action.anchor ? this.translateAnchor(sender, action.anchor) : undefined)
@@ -1341,15 +1446,14 @@ export class Browser {
         const state = this.app.state
         if (action.id === DEFAULT_PROFILE_ID || state.spaces.some((sp) => sp.profileId === action.id)) break
         const profile = state.profiles.find((p) => p.id === action.id)
-        const { response } = await dialog.showMessageBox(this.win, {
-          type: 'warning',
-          message: `Supprimer le profil « ${profile?.name ?? ''} » ?`,
+        const response = await this.app.showDialog({
+          icon: 'warning',
+          title: `Supprimer le profil « ${profile?.name ?? ''} » ?`,
           detail: 'Ses cookies, connexions, extensions et favoris seront effacés.',
-          buttons: ['Supprimer', 'Annuler'],
-          defaultId: 1,
-          cancelId: 1,
+          buttons: [{ label: 'Annuler' }, { label: 'Supprimer', kind: 'danger' }],
+          cancelIndex: 0,
         })
-        if (response !== 0) break
+        if (response !== 1) break
         for (const id of state.favorites[action.id] ?? []) removeTab(state, id)
         delete state.favorites[action.id]
         state.profiles = state.profiles.filter((p) => p.id !== action.id)
@@ -1436,6 +1540,12 @@ export class Browser {
         if (this.overlay.current.kind === 'site-controls') void this.openSiteControls()
         break
       }
+      case 'dialog.answer':
+        answerDialog(action.id, action.index)
+        break
+      case 'permission.answer':
+        this.answerPermission(action.requestId, { decision: action.decision, rememberIt: action.remember })
+        break
       case 'site.permission':
         setPermission(action.key, action.decision)
         if (this.overlay.current.kind === 'site-controls') void this.openSiteControls()
@@ -1620,15 +1730,14 @@ export class Browser {
         label: 'Supprimer le Space…',
         enabled: s.spaces.length > 1,
         click: async () => {
-          const { response } = await dialog.showMessageBox(this.win, {
-            type: 'warning',
-            message: `Supprimer le Space « ${space.name} » ?`,
+          const response = await this.showDialog({
+            icon: 'warning',
+            title: `Supprimer le Space « ${space.name} » ?`,
             detail: 'Ses onglets épinglés et ses onglets du jour seront supprimés.',
-            buttons: ['Supprimer', 'Annuler'],
-            defaultId: 1,
-            cancelId: 1,
+            buttons: [{ label: 'Annuler' }, { label: 'Supprimer', kind: 'danger' }],
+            cancelIndex: 0,
           })
-          if (response !== 0) return
+          if (response !== 1) return
           for (const id of deleteSpace(s, spaceId)) (this.app.ownerOf(id) ?? this).views.destroy(id)
           for (const browser of this.app.windows) if (!getSpace(s, browser.spaceId)) await browser.selectSpace(s.spaces[0].id)
           this.changed()

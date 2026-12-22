@@ -120,6 +120,8 @@ export type BrowserAction =
   | { type: 'ui.toggleSidebar' }
   | { type: 'ui.commandBar'; mode: CommandBarMode }
   | { type: 'ui.siteControls'; anchor: Rect }
+  /** Position du bouton des contrôles du site, sous lequel s'ouvrent les demandes d'autorisation. */
+  | { type: 'ui.siteControlsAnchor'; anchor: Rect }
   | { type: 'ui.openSettings' }
   | { type: 'archive.restore'; index: number }
   | { type: 'history.open'; url: string }
@@ -195,6 +197,24 @@ export interface SwitcherTab {
   thumbnail?: string
 }
 
+/** Boîte de dialogue de Browsy (confirmation, message), à la place des dialogues de macOS. */
+export interface DialogSpec {
+  title: string
+  detail?: string
+  icon?: 'warning' | 'info' | 'check'
+  /** Dans l'ordre d'affichage, de gauche à droite. */
+  buttons: { label: string; kind?: 'primary' | 'danger' }[]
+  /** Bouton choisi par Échap ou un clic à côté. */
+  cancelIndex: number
+}
+
+export interface DialogRequest extends DialogSpec {
+  id: number
+}
+
+/** Pictogramme d'une demande d'autorisation. */
+export type PermissionIcon = 'camera' | 'mic' | 'location' | 'notifications' | 'shield'
+
 /** Ce que l'overlay affiche. */
 export type OverlayState =
   | { kind: 'hidden' }
@@ -203,6 +223,10 @@ export type OverlayState =
   /** `anchor` : bouton des contrôles dans la fenêtre, où s'ancrent aussi les popups d'extensions. */
   | { kind: 'site-controls'; site: SiteInfo; extensions: ExtensionInfo[]; partition: string; anchor: Rect; theme: SpaceTheme }
   | { kind: 'theme-editor'; spaceId: Id }
+  /** Confirmation ou message, au centre de la fenêtre. */
+  | { kind: 'dialog'; dialog: DialogRequest }
+  /** Demande d'autorisation d'un site (caméra, micro…), ancrée sous la barre d'adresse. */
+  | { kind: 'permission'; requestId: number; host: string; label: string; icon: PermissionIcon; theme: SpaceTheme }
   /** `backdrop` : capture des pages affichées derrière Peek, floutée par l'overlay (une vue web ne se floute pas en CSS). */
   | { kind: 'peek'; url: string; title: string; loading: boolean; backdrop?: PeekBackdrop[] }
   /** Sélecteur ⌃Tab, affiché tant que ⌃ reste enfoncé ; `index` : onglet en surbrillance. */
@@ -218,6 +242,10 @@ export type OverlayAction =
   | { type: 'site.zoom'; tabId: Id; delta: number }
   | { type: 'site.permission'; origin: string; key: string; decision: PermissionDecision | null }
   | { type: 'site.clearData'; tabId: Id }
+  /** Bouton choisi dans une boîte de dialogue (overlay ou fenêtre de réglages). */
+  | { type: 'dialog.answer'; id: number; index: number }
+  /** Réponse au pop-up d'autorisation ; `remember` : décision gardée pour ce site. */
+  | { type: 'permission.answer'; requestId: number; decision: PermissionDecision; remember: boolean }
   /** Menu « … » des contrôles du site : effacer les données, réglages de Browsy. */
   | { type: 'site.moreMenu'; tabId: Id }
   | { type: 'peek.expand' }
@@ -328,4 +356,6 @@ export interface UiApi {
   reset(): Promise<boolean>
   /** Ferme l'onboarding ; decline : ne plus proposer l'import au lancement. */
   closeOnboarding(decline: boolean): Promise<void>
+  /** Boîte de dialogue à afficher dans la fenêtre de réglages (null : la fermer). */
+  onDialog(listener: (dialog: DialogRequest | null) => void): () => void
 }
