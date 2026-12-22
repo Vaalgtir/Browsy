@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, dialog, nativeImage, session, type WebContents } from 'electron'
-import type { BrowserAction, ImportOptions, ImportResult, ImportSource, ImportSourceId, OverlayAction, UiEvent } from '../shared/ipc'
+import type { BrowserAction, DialogSpec, ImportOptions, ImportResult, ImportSource, ImportSourceId, OverlayAction, UiEvent } from '../shared/ipc'
 import { archiveTab, getSpace, type Id, type LinkDestination, type PersistedState, type TabLocation, type TabRecord, tabsToArchive } from '../shared/model'
 import { hasArcData, previewArcImport, readArcData } from './arcImport'
 import { Browser } from './Browser'
 import { installChromeIdentity } from './chromeIdentity'
 import { commandInfos } from './commands'
+import { answerDialog, openDialog } from './dialogs'
 import { Downloads } from './downloads'
 import { loadUi } from './floating'
 import { History } from './history'
@@ -295,13 +296,50 @@ export class App {
     const chromiumLine = chromium.upgrade
       ? `${embedded} : Electron ${chromium.upgrade.electron} embarque Chromium ${chromium.upgrade.chrome}, plus récent.`
       : chromium.error ?? `${embedded} : à jour.`
-    const options: Electron.MessageBoxOptions =
+    const ok = [{ label: 'OK', kind: 'primary' as const }]
+    const spec: DialogSpec =
       state.status === 'up-to-date'
         ? chromium.upgrade
-          ? { type: 'warning', message: 'Browsy est à jour, mais pas son Chromium', detail: `Version ${state.current}, la plus récente.\n${chromiumLine}` }
-          : { type: 'info', message: 'Browsy est à jour', detail: `Version ${state.current}, la plus récente.\n${chromiumLine}` }
-        : { type: 'warning', message: 'Recherche de mises à jour impossible', detail: `${state.error ?? ''}\n${chromiumLine}`.trim() }
-    await dialog.showMessageBox(options)
+          ? { icon: 'warning', title: 'Browsy est à jour, mais pas son Chromium', detail: `Version ${state.current}, la plus récente.\n${chromiumLine}`, buttons: ok, cancelIndex: 0 }
+          : { icon: 'check', title: 'Browsy est à jour', detail: `Version ${state.current}, la plus récente.\n${chromiumLine}`, buttons: ok, cancelIndex: 0 }
+        : { icon: 'warning', title: 'Recherche de mises à jour impossible', detail: `${state.error ?? ''}\n${chromiumLine}`.trim(), buttons: ok, cancelIndex: 0 }
+    await this.showDialog(spec)
+  }
+
+  /**
+   * Boîte de dialogue de Browsy, là où l'on se trouve : dans la fenêtre de réglages si elle a le focus,
+   * sinon au centre d'une fenêtre de navigation. Dialogue de macOS seulement si aucune fenêtre n'est ouverte.
+   */
+  async showDialog(spec: DialogSpec): Promise<number> {
+    const settings = this.settingsWindow
+    if (settings && !settings.isDestroyed() && settings.isFocused()) {
+      const wc = settings.webContents
+      // Réglages fermés avant la réponse : la boîte est annulée.
+      let onClosed = () => {}
+      return openDialog(
+        spec,
+        (request) => {
+          onClosed = () => answerDialog(request.id)
+          settings.once('closed', onClosed)
+          wc.send('ui:dialog', request)
+        },
+        () => {
+          if (settings.isDestroyed()) return
+          settings.off('closed', onClosed)
+          wc.send('ui:dialog', null)
+        },
+      )
+    }
+    const browser = this.focused() ?? this.mainWindowIfAny()
+    if (browser) return browser.showDialog(spec)
+    const { response } = await dialog.showMessageBox({
+      type: spec.icon === 'warning' ? 'warning' : 'info',
+      message: spec.title,
+      detail: spec.detail,
+      buttons: spec.buttons.map((b) => b.label),
+      cancelId: spec.cancelIndex,
+    })
+    return response
   }
 
   // ── Réglages ────────────────────────────────────────────────────────────
@@ -428,6 +466,7 @@ export class App {
 
   /** Actions venues de la fenêtre de réglages : appliquées via la fenêtre principale. */
   async dispatchFromSettings(action: BrowserAction | OverlayAction): Promise<void> {
+    if (action.type === 'dialog.answer') return answerDialog(action.id, action.index)
     const browser = this.mainWindowIfAny() ?? this.newWindow()
     await browser.dispatch(action)
   }

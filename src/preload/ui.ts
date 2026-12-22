@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { injectBrowserAction } from 'electron-chrome-extensions/browser-action'
-import type { DownloadFlight, LittleState, OverlayState, Toast, UiApi, UiEvent, UiState } from '../shared/ipc'
+import type { DialogRequest, DownloadFlight, LittleState, OverlayState, Toast, UiApi, UiEvent, UiState } from '../shared/ipc'
 
 // API browserAction (icônes, badges et popups d'extensions) pour les contrôles du site, dans l'overlay.
 if (location.search.includes('view=overlay')) injectBrowserAction()
@@ -30,6 +30,7 @@ const api: UiApi = {
   runImport: (source, options) => ipcRenderer.invoke('ui:import-run', source, options),
   reset: () => ipcRenderer.invoke('ui:reset'),
   closeOnboarding: (decline) => ipcRenderer.invoke('ui:onboarding-close', decline),
+  onDialog: (listener) => subscribe<DialogRequest | null>('ui:dialog', listener),
 }
 
 contextBridge.exposeInMainWorld('browsy', api)
