@@ -20,6 +20,17 @@ export function partitionOf(profileId: Id): string {
   return `persist:profile-${profileId}`
 }
 
+/**
+ * Correctifs de compatibilité injectés dans les pages (voir src/preload/compat.ts) :
+ * entre autres les objets window.chrome que Google vérifie avant d'accepter une connexion.
+ * À poser sur toute session de navigation, navigation privée comprise.
+ */
+export function installCompatPreload(ses: Session): void {
+  const compatPreload = join(__dirname, '../preload/compat.js')
+  ses.registerPreloadScript({ id: 'browsy-compat-frame', type: 'frame', filePath: compatPreload })
+  ses.registerPreloadScript({ id: 'browsy-compat-sw', type: 'service-worker', filePath: compatPreload })
+}
+
 /** Dossier d'extensions d'un profil ; le profil par défaut garde le dossier historique (« Extensions/ »). */
 export function extensionsPathOf(profileId: Id): string {
   return profileId === DEFAULT_PROFILE_ID
@@ -52,9 +63,7 @@ export class Profiles {
     const extensions = new ElectronChromeExtensions({ session: ses, ...this.hooks(profileId) })
     extensions.on('browser-action-popup-created', setUpExtensionPopup)
     // Après le preload de la lib : correctifs de compatibilité (voir src/preload/compat.ts).
-    const compatPreload = join(__dirname, '../preload/compat.js')
-    ses.registerPreloadScript({ id: 'browsy-compat-frame', type: 'frame', filePath: compatPreload })
-    ses.registerPreloadScript({ id: 'browsy-compat-sw', type: 'service-worker', filePath: compatPreload })
+    installCompatPreload(ses)
 
     if (process.env.BROWSY_DEBUG_SW === '1') {
       ses.serviceWorkers.on('console-message', (_event, details) => {
