@@ -13,6 +13,7 @@ import {
   tabIdsIn,
   deleteSpace,
   locateTab,
+  moveFolder,
   moveTab,
   normalizeState,
   removeTab,
@@ -130,6 +131,45 @@ describe('réordonnancement', () => {
     addTab(state, tab('c'), spaceId)
     moveTab(state, 'a', { section: 'today', spaceId }, 0)
     expect(ids(state)).toEqual(['a', 'c', 'b'])
+  })
+
+  /** Épinglés = [d1, d2, d3], « a » rangé dans d1. */
+  function folders() {
+    const { state, spaceId } = setup()
+    const [d3, d2, d1] = ['d3', 'd2', 'd1'].map((title) => createFolder(state, spaceId, title)!)
+    moveTab(state, 'a', { section: 'pinned', spaceId, folderId: d1.id })
+    const titles = () => state.spaces[0].pinned.map((n) => (n.type === 'folder' ? n.title : n.id))
+    return { state, spaceId, d1, d2, d3, titles }
+  }
+
+  it('réordonne un dossier vers le bas, vers le haut et à la fin, avec son contenu', () => {
+    const { state, spaceId, d1, d3, titles } = folders()
+    moveFolder(state, spaceId, d1.id, undefined, 2)
+    expect(titles()).toEqual(['d2', 'd1', 'd3'])
+    moveFolder(state, spaceId, d3.id, undefined, 0)
+    expect(titles()).toEqual(['d3', 'd2', 'd1'])
+    moveFolder(state, spaceId, d3.id)
+    expect(titles()).toEqual(['d2', 'd1', 'd3'])
+    expect(locateTab(state, 'a')?.folderId).toBe(d1.id)
+  })
+
+  it("range un dossier dans un autre, puis l'en ressort", () => {
+    const { state, spaceId, d1, d2, titles } = folders()
+    moveFolder(state, spaceId, d1.id, d2.id, 0)
+    expect(titles()).toEqual(['d2', 'd3'])
+    expect(d2.children).toEqual([d1])
+    moveFolder(state, spaceId, d1.id, undefined, 1)
+    expect(titles()).toEqual(['d2', 'd1', 'd3'])
+    expect(d2.children).toEqual([])
+  })
+
+  it('refuse de ranger un dossier dans lui-même, un sous-dossier ou un dossier inconnu', () => {
+    const { state, spaceId, d1, d2, titles } = folders()
+    moveFolder(state, spaceId, d2.id, d1.id)
+    expect(moveFolder(state, spaceId, d1.id, d1.id)).toBe(false)
+    expect(moveFolder(state, spaceId, d1.id, d2.id)).toBe(false)
+    expect(moveFolder(state, spaceId, d1.id, 'inconnu')).toBe(false)
+    expect(titles()).toEqual(['d1', 'd3'])
   })
 })
 

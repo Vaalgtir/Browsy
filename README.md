@@ -118,7 +118,7 @@ Browsy est un navigateur complet : il affiche les sites comme Google Chrome (mê
 
 - **Spaces** : groupes d'onglets indépendants, avec un thème (une à trois couleurs en dégradé, grain, clair/sombre/auto) et une icône (emoji ou icône intégrée). On passe de l'un à l'autre en glissant deux doigts sur le trackpad, avec ⌃1 à ⌃9, ou ⌥⌘← / ⌥⌘→.
 - **Favorites** : la rangée d'icônes en haut de la sidebar, partagée par tous les Spaces d'un même profil.
-- **Onglets épinglés** : restent d'une session à l'autre, rangeables en **dossiers**. Un onglet épinglé garde son adresse d'origine pour y revenir, et peut être renommé.
+- **Onglets épinglés** : restent d'une session à l'autre, rangeables en **dossiers** (à réordonner ou imbriquer par glisser-déposer). Un onglet épinglé garde son adresse d'origine pour y revenir, et peut être renommé.
 - **Onglets du jour** : sous le séparateur, du plus récent au plus ancien. Archivés automatiquement après 12 h, 24 h, 7 jours… ou jamais, réglable globalement et par Space (clic droit sur le Space).
 - **Archive** : les onglets archivés restent consultables et restaurables (bouton en bas de la sidebar).
 - **Sidebar** à gauche ou à droite, redimensionnable, masquable (⌘S). Masquée, elle réapparaît au survol du bord de la fenêtre.

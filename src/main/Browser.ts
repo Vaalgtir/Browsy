@@ -20,6 +20,7 @@ import {
   findFolder,
   getSpace,
   locateTab,
+  moveFolder,
   moveTab,
   newId,
   profileOfTab,
@@ -1323,6 +1324,9 @@ export class Browser {
         this.changed()
         break
       }
+      case 'folder.move':
+        if (moveFolder(s, action.spaceId, action.id, action.parentId, action.index)) this.changed()
+        break
       case 'folder.contextMenu':
         this.folderContextMenu(action.spaceId, action.id)
         break

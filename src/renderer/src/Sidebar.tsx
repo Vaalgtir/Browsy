@@ -37,6 +37,10 @@ import { browsy, displayHost, useUiState } from './useBrowser'
 import { useSpaceSwipe } from './useSpaceSwipe'
 
 const DRAG_TYPE = 'application/x-browsy-tab'
+const FOLDER_DRAG_TYPE = 'application/x-browsy-folder'
+
+/** Dossier en cours de glissement : les données du glisser ne sont lisibles qu'au dépôt. */
+let draggedFolderId: Id | null = null
 
 /** Cible de dépôt pendant un glisser-déposer. */
 interface DropTarget extends TabLocation {
@@ -208,8 +212,15 @@ export function Sidebar({ floating = false }: { floating?: boolean }) {
     commit(e) {
       e.preventDefault()
       const id = e.dataTransfer.getData(DRAG_TYPE)
+      const folderId = e.dataTransfer.getData(FOLDER_DRAG_TYPE)
       const target = drop
       setDrop(null)
+      if (folderId) {
+        if (target?.section === 'pinned' && target.spaceId) {
+          dispatch({ type: 'folder.move', spaceId: target.spaceId, id: folderId, parentId: target.folderId, index: target.index })
+        }
+        return
+      }
       if (id && target) {
         dispatch({ type: 'tab.move', id, to: { section: target.section, spaceId: target.spaceId, folderId: target.folderId }, index: target.index })
       }
@@ -287,14 +298,25 @@ export function Sidebar({ floating = false }: { floating?: boolean }) {
 
 /** `position` : -1 Space précédent, 0 courant, 1 suivant. Les voisins sont visibles pendant un glissement, inertes. */
 function SpacePane({ state, space, dnd, edit, position }: { state: UiState; space: Space; dnd: DnD; edit: Editing; position: number }) {
+  const pinnedEndId = `pinned-end-${space.id}`
+  const pinnedEnd: DropTarget = { section: 'pinned', spaceId: space.id, index: -1, markerId: pinnedEndId, markerSide: 'before' }
   return (
     <div className="space-content" style={{ left: `${position * 100}%` }} inert={position !== 0} aria-hidden={position !== 0 || undefined}>
       <SpaceTitle space={space} edit={edit} />
-      <section className="pinned" onDragOver={(e) => acceptDrag(e, { section: 'pinned', spaceId: space.id, index: -1 }, dnd)} onDrop={dnd.commit}>
+      <section
+        className="pinned"
+        onDragOver={(e) => {
+          // Entre deux lignes, on garde la cible en cours : sinon le dépôt partirait à la fin.
+          if (!space.pinned.length) acceptDrag(e, pinnedEnd, dnd)
+          else if (dnd.drop?.section === 'pinned') acceptDrag(e, dnd.drop, dnd)
+        }}
+        onDrop={dnd.commit}
+      >
         <NodeList nodes={space.pinned} state={state} space={space} dnd={dnd} edit={edit} section="pinned" />
       </section>
 
-      <div className="today-divider">
+      {/* Fin des épinglés : seul endroit où déposer après un dossier ouvert placé en dernier. */}
+      <div className={`today-divider${markerClass(dnd, pinnedEndId)}`} onDragOver={(e) => acceptDrag(e, pinnedEnd, dnd)} onDrop={dnd.commit}>
         <span className="divider" />
         {space.today.length > 0 && (
           <button
@@ -325,9 +347,20 @@ function SpacePane({ state, space, dnd, edit, position }: { state: UiState; spac
 
 // ── Glisser-déposer ──────────────────────────────────────────────────────
 
-/** Accepte le survol d'un onglet glissé et mémorise la cible de dépôt. */
+const isFolderDrag = (e: DragEvent) => e.dataTransfer.types.includes(FOLDER_DRAG_TYPE)
+
+/** Refuse le dépôt ici, sans laisser un élément parent l'accepter. */
+function refuseDrag(e: DragEvent, dnd: DnD): void {
+  e.stopPropagation()
+  if (dnd.drop) dnd.setDrop(null)
+}
+
+/** Accepte le survol d'un onglet ou d'un dossier glissé et mémorise la cible de dépôt. */
 function acceptDrag(e: DragEvent, target: DropTarget, dnd: DnD): void {
-  if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
+  const folder = isFolderDrag(e)
+  if (!folder && !e.dataTransfer.types.includes(DRAG_TYPE)) return
+  // Les dossiers n'existent que parmi les onglets épinglés.
+  if (folder && target.section !== 'pinned') return refuseDrag(e, dnd)
   e.preventDefault()
   e.stopPropagation()
   e.dataTransfer.dropEffect = 'move'
@@ -350,12 +383,29 @@ function sideOf(e: DragEvent): 'before' | 'after' {
   return e.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
 }
 
+/**
+ * Sur un dossier : moitié haute avant, moitié basse dedans. Un dossier glissé sur un dossier fermé
+ * peut aussi se poser juste après (dernier quart).
+ */
+function folderSideOf(e: DragEvent, open: boolean): 'before' | 'inside' | 'after' {
+  if (open || !isFolderDrag(e)) return sideOf(e) === 'before' ? 'before' : 'inside'
+  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const ratio = (e.clientY - rect.top) / rect.height
+  return ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside'
+}
+
 function markerClass(dnd: DnD, markerId: string): string {
   return dnd.drop?.markerId === markerId ? ` drop-${dnd.drop.markerSide}` : ''
 }
 
 function startDrag(e: DragEvent, id: Id): void {
   e.dataTransfer.setData(DRAG_TYPE, id)
+  e.dataTransfer.effectAllowed = 'move'
+}
+
+function startFolderDrag(e: DragEvent, id: Id): void {
+  draggedFolderId = id
+  e.dataTransfer.setData(FOLDER_DRAG_TYPE, id)
   e.dataTransfer.effectAllowed = 'move'
 }
 
@@ -558,16 +608,25 @@ function FolderRow({ folder, parentFolderId, index, ...props }: ListProps & { fo
   const markerId = `folder-${folder.id}`
   const entering = useEntering(dnd.isFresh(folder.id))
   return (
-    <div className="folder">
+    <div
+      className="folder"
+      // Un dossier ne se dépose ni sur lui-même ni dans son contenu.
+      onDragOverCapture={(e) => {
+        if (isFolderDrag(e) && draggedFolderId === folder.id) refuseDrag(e, dnd)
+      }}
+    >
       <div
         className={`row folder-row${entering ? ' entering' : ''}${markerClass(dnd, markerId)}`}
         onClick={() => dispatch({ type: 'folder.toggle', spaceId: space.id, id: folder.id })}
         onContextMenu={() => dispatch({ type: 'folder.contextMenu', spaceId: space.id, id: folder.id })}
         onDoubleClick={() => edit.set({ folder: folder.id })}
+        draggable={edit.folder !== folder.id}
+        onDragStart={(e) => startFolderDrag(e, folder.id)}
         onDragOver={(e) => {
-          // Moitié haute : avant le dossier ; moitié basse : dedans.
-          if (sideOf(e) === 'before') acceptDrag(e, { section: 'pinned', spaceId: space.id, folderId: parentFolderId, index, markerId, markerSide: 'before' }, dnd)
-          else acceptDrag(e, { section: 'pinned', spaceId: space.id, folderId: folder.id, index: 0, markerId, markerSide: 'inside' }, dnd)
+          const side = folderSideOf(e, folder.open)
+          const target =
+            side === 'inside' ? { folderId: folder.id, index: 0 } : { folderId: parentFolderId, index: side === 'before' ? index : index + 1 }
+          acceptDrag(e, { section: 'pinned', spaceId: space.id, ...target, markerId, markerSide: side }, dnd)
         }}
         onDrop={dnd.commit}
       >

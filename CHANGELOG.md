@@ -9,6 +9,7 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 ### Modifications
 
 - Le titre d'un onglet épinglé dont on a quitté l'adresse d'origine s'affiche dans la couleur normale du texte, et non plus en gris.
+- Les dossiers se déplacent par glisser-déposer parmi les onglets épinglés : on peut les réordonner, les ranger dans un autre dossier ou les en sortir.
 - Fermer l'onglet actif ramène à l'onglet utilisé juste avant, et non plus à son voisin dans la liste.
 
 ## [0.1.7] — 2026-12-22

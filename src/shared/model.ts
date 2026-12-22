@@ -544,6 +544,28 @@ export function createFolder(state: PersistedState, spaceId: Id, title = 'Nouvea
   return folder
 }
 
+/**
+ * Déplace un dossier et son contenu parmi les épinglés du Space (racine ou autre dossier).
+ * Refusé (renvoie false) vers lui-même ou l'un de ses sous-dossiers.
+ */
+export function moveFolder(state: PersistedState, spaceId: Id, folderId: Id, parentId?: Id, index = -1): boolean {
+  const space = getSpace(state, spaceId)
+  const folder = space && findFolder(space.pinned, folderId)
+  if (!folder || parentId === folderId || (parentId && findFolder(folder.children, parentId))) return false
+  const target = parentId ? findFolder(space.pinned, parentId)?.children : space.pinned
+  if (!target) return false
+  const lists = [space.pinned]
+  for (const node of walkNodes(space.pinned)) if (node.type === 'folder') lists.push(node.children)
+  const source = lists.find((list) => list.includes(folder))!
+  const currentIndex = source.indexOf(folder)
+  source.splice(currentIndex, 1)
+  // Déplacement vers le bas dans la même liste : l'index cible se décale une fois le dossier retiré.
+  if (source === target && index > currentIndex) index -= 1
+  if (index < 0 || index > target.length) target.push(folder)
+  else target.splice(index, 0, folder)
+  return true
+}
+
 /** Supprime un dossier ; ses onglets remontent à sa place. */
 export function deleteFolder(state: PersistedState, spaceId: Id, folderId: Id): void {
   const space = getSpace(state, spaceId)
