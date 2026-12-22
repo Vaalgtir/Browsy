@@ -22,8 +22,10 @@ jobs:
     name: Vérifications
     # Le script de release a déjà tout vérifié sur le commit publié.
     if: github.event_name != 'release'
-    # Module natif (window-restoration) et Electron : macOS obligatoire.
-    runs-on: macos-latest
+    # Linux : les runners macOS de GitHub restent parfois longtemps en file d'attente. Le typecheck et les tests
+    # n'ont besoin ni d'Electron ni du module natif (macOS seulement) : installation sans scripts.
+    # La compilation macOS complète est faite par « npm run release ».
+    runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
       site: ${{ steps.site.outputs.changed }}
@@ -49,7 +51,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
       - name: Version et sa section du CHANGELOG
