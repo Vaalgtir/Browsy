@@ -14,7 +14,7 @@ import { History } from './history'
 import { LittleWindow } from './LittleWindow'
 import { buildMenu } from './menu'
 import { installPermissionHandler, setPermissionPrompter } from './permissions'
-import { Profiles, type ProfileContext } from './profiles'
+import { installCompatPreload, Profiles, type ProfileContext } from './profiles'
 import { resetAndRelaunch } from './reset'
 import { StateStore } from './store'
 import { Updater } from './updater'
@@ -228,6 +228,7 @@ export class App {
     const id = `private-${index}`
     const ses = session.fromPartition(id)
     installChromeIdentity(ses)
+    installCompatPreload(ses)
     installPermissionHandler(ses)
     this.downloads.watch(ses)
     return { id, session: ses }

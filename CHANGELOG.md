@@ -6,6 +6,10 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Corrections
+
+- La connexion à Google fonctionne en navigation privée. Avant, Google la refusait avec « Ce navigateur ou cette application ne sont peut-être pas sécurisés ».
+
 ## [0.1.6] — 2026-12-22
 
 ### Modifications
