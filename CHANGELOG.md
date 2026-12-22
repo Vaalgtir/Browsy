@@ -6,10 +6,21 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### ⚠️ Changements cassants
+
+- Les cookies sont chiffrés sur le disque, avec une clé gardée dans le trousseau de macOS. Vos connexions sont conservées, mais revenir ensuite à une version précédente de Browsy vous déconnecterait de vos sites. Après une mise à jour, macOS peut demander l'accès à « Browsy Safe Storage » : saisissez le mot de passe de votre session et choisissez « Toujours autoriser ».
+- L'autorisation d'ouvrir une application externe vaut pour un seul type de lien par site, et la demande nomme l'application concernée. Avant, l'accord donné à un site valait pour toutes les applications. Les réponses déjà mémorisées sont oubliées : Browsy reposera la question.
+
+### Ajouts
+
+- Avant d'installer une extension depuis le Chrome Web Store, Browsy affiche les accès qu'elle demande (sites, cookies, historique…) et attend votre accord.
+
 ### Modifications
 
 - Le titre d'un onglet épinglé dont on a quitté l'adresse d'origine s'affiche dans la couleur normale du texte, et non plus en gris.
 - Fermer l'onglet actif ramène à l'onglet utilisé juste avant, et non plus à son voisin dans la liste.
+- Une mise à jour publiée sans empreinte SHA-256 est refusée. Avant, elle s'installait sans vérification.
+- L'application installée ignore les options de débogage de Node.js, qui permettaient à un autre programme du Mac d'exécuter du code à travers Browsy.
 
 ## [0.1.7] — 2026-12-22
 
