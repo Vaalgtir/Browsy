@@ -31,7 +31,7 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       await shot(views.overlay, name)
       await browser.dispatch({ type: 'overlay.close' })
     } else if (name.startsWith('popup:')) {
-      // Popup d'une extension (ex. popup:LastPass), ouvert depuis les contrôles du site : position, puis capture.
+      // Popup d'une extension (ex. popup:NomDeLExtension), ouvert depuis les contrôles du site : position, puis capture.
       const label = name.slice('popup:'.length)
       const { BrowserWindow } = await import('electron')
       const anchor = await browser.win.webContents.executeJavaScript(

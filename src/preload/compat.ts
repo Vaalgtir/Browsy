@@ -9,7 +9,7 @@ import { EXTENSION_COPY_CHANNEL } from '../shared/extensionClipboard'
 /**
  * Electron expose un namespace `browser` natif, distinct de `chrome` et incomplet.
  * electron-chrome-extensions ne complète que `chrome` : les extensions qui
- * préfèrent `browser` (LastPass, AdGuard via webextension-polyfill…) plantent.
+ * préfèrent `browser` (via webextension-polyfill, par exemple) plantent.
  * On aligne `browser` sur `chrome`, comme dans Chrome.
  */
 function alignBrowserNamespace(): void {

@@ -60,8 +60,8 @@ const arc: ArcData = {
     defaultDestination: { littleArc: { _0: { mostRecent: {} } } },
   },
   devMode: { state: { enabledHosts: ['github.com', 'staging.exemple.fr'] } },
-  pinnedExtensions: { Default: ['lastpass'], 'Profile 9': ['ignorée'] },
-  extensions: { Default: [{ id: 'lastpass', path: '/arc/Default/Extensions/lastpass/4.1_0' }], 'Profile 9': [{ id: 'orpheline', path: '/x' }] },
+  pinnedExtensions: { Default: ['extension-test'], 'Profile 9': ['ignorée'] },
+  extensions: { Default: [{ id: 'extension-test', path: '/arc/Default/Extensions/extension-test/4.1_0' }], 'Profile 9': [{ id: 'orpheline', path: '/x' }] },
   favicon: (id) => (id === 't1' ? 'data:image/png;base64,AAAA' : undefined),
 }
 
@@ -75,7 +75,7 @@ describe('import Arc', () => {
       favorites: 1,
       devModeHosts: 2,
       linkRules: 1,
-      extensions: [{ id: 'lastpass', path: '/arc/Default/Extensions/lastpass/4.1_0', profileId: 'default' }],
+      extensions: [{ id: 'extension-test', path: '/arc/Default/Extensions/extension-test/4.1_0', profileId: 'default' }],
     })
 
     const [space] = state.spaces
@@ -92,7 +92,7 @@ describe('import Arc', () => {
     expect(state.settings.devModeHosts).toEqual(['github.com', 'staging.exemple.fr'])
     expect(state.settings.linkRules[0]).toMatchObject({ match: { kind: 'contains', value: 'meet.google.com' }, destination: { kind: 'mostRecent' } })
     expect(state.settings.defaultLinkDestination).toEqual({ kind: 'littleArc' })
-    expect(state.settings.pinnedExtensions).toEqual({ default: ['lastpass'] })
+    expect(state.settings.pinnedExtensions).toEqual({ default: ['extension-test'] })
   })
 
   it("s'ajoute à un état existant sans doublonner les favoris", () => {

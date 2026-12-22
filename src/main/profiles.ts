@@ -112,7 +112,7 @@ const POPUP_FADE_MS = 140
 /**
  * Popup d'extension (coins arrondis : voir patches/electron-chrome-extensions).
  * - Il apparaît en fondu, une fois sa taille connue.
- * - La lib le place d'après l'ancre sans regarder l'écran : un popup large (LastPass, 400 px)
+ * - La lib le place d'après l'ancre sans regarder l'écran : un popup large (400 px)
  *   ancré près du bord en sortirait. On le ramène dans la zone utile de l'écran de l'ancre.
  */
 function setUpExtensionPopup(popup: ExtensionPopup): void {
