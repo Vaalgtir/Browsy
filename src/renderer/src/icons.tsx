@@ -250,3 +250,30 @@ export const IconExpand = () => (
     <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />
   </svg>
 )
+
+export const IconCamera = () => (
+  <svg {...base}>
+    <rect x="1.8" y="4.2" width="9" height="7.6" rx="1.8" />
+    <path d="m10.8 7 3.4-2v6l-3.4-2" />
+  </svg>
+)
+
+export const IconMic = () => (
+  <svg {...base}>
+    <rect x="5.8" y="1.8" width="4.4" height="7.6" rx="2.2" />
+    <path d="M3.6 7.6a4.4 4.4 0 0 0 8.8 0M8 12v2.2" />
+  </svg>
+)
+
+export const IconLocation = () => (
+  <svg {...base}>
+    <path d="M8 14.2s4.6-4.1 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.5 4.6 7.6 4.6 7.6z" />
+    <circle cx="8" cy="6.6" r="1.6" />
+  </svg>
+)
+
+export const IconBell = () => (
+  <svg {...base}>
+    <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.2 1H2.8zM6.6 14h2.8" />
+  </svg>
+)

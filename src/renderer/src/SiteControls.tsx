@@ -117,7 +117,7 @@ function SettingRow({ icon, title, state, on, onClick, onReset }: { icon: ReactN
 const POPOVER_INSET_Y = 10 + 28
 
 /** Signale la hauteur du contenu au process principal, qui ajuste la vue : ni vide en bas, ni défilement inutile. */
-function useFitToContent() {
+export function useFitToContent() {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = ref.current

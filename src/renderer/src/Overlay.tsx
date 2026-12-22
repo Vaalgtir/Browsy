@@ -2,17 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { OverlayState, Suggestion } from '../../shared/ipc'
 import { IconArrowDown, IconArrowUp, IconClock, IconClose, IconGlobe, IconSearch, IconTabs } from './icons'
 import { PeekFrame } from './PeekFrame'
+import { PermissionPrompt } from './PermissionPrompt'
 import { ThemeEditor } from './ThemeEditor'
 import { SiteControls } from './SiteControls'
 import { Favicon } from './Sidebar'
 import { browsy, displayHost, useOverlayState } from './useBrowser'
 
-/** Vue posée au-dessus de la page : Command bar, recherche dans la page, contrôles du site. */
+/** Vue posée au-dessus de la page : Command bar, recherche dans la page, contrôles du site, demandes d'autorisation. */
 export function Overlay() {
   const overlay = useOverlayState()
   if (overlay.kind === 'command-bar') return <CommandBar key={`${overlay.mode}-${overlay.tabId}-${overlay.initial}`} overlay={overlay} />
   if (overlay.kind === 'find') return <FindBar key={overlay.tabId} overlay={overlay} />
   if (overlay.kind === 'site-controls') return <SiteControls key={overlay.partition} overlay={overlay} />
+  if (overlay.kind === 'permission') return <PermissionPrompt key={overlay.requestId} overlay={overlay} />
   if (overlay.kind === 'theme-editor') return <ThemeEditor spaceId={overlay.spaceId} />
   if (overlay.kind === 'peek') return <PeekFrame peek={overlay} />
   if (overlay.kind === 'tab-switcher') return <TabSwitcher overlay={overlay} />

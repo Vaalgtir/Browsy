@@ -17,6 +17,8 @@ const SITE_CONTROLS_HEIGHT = 440
 /** Contrôles du site : plus étroits que les autres menus, comme dans Arc. */
 const SITE_CONTROLS_WIDTH = 264 + 2 * POPOVER_MARGIN_X
 const THEME_EDITOR_HEIGHT = 520
+/** Hauteur de départ d'une demande d'autorisation, avant mesure de son contenu. */
+const PERMISSION_HEIGHT = 190
 /**
  * Un clic sur le bouton d'un menu ouvert le ferme d'abord par perte de focus, puis arrive.
  * Dans ce délai, ce clic referme le menu (bascule) au lieu de le rouvrir et de rejouer son animation.
@@ -25,7 +27,7 @@ const TOGGLE_WINDOW_MS = 500
 
 /**
  * Vue transparente posée au-dessus de la page, pour ce qui doit la recouvrir :
- * Command bar, recherche dans la page, menu des contrôles du site.
+ * Command bar, recherche dans la page, menu des contrôles du site, demandes d'autorisation.
  */
 export class Overlay {
   readonly view: WebContentsView
@@ -97,7 +99,7 @@ export class Overlay {
 
   /** Le menu ancré a mesuré son contenu : la vue prend cette hauteur (dans la limite de la fenêtre). */
   fit(height: number): void {
-    if (this.state.kind !== 'site-controls' || !Number.isFinite(height) || height <= 0) return
+    if ((this.state.kind !== 'site-controls' && this.state.kind !== 'permission') || !Number.isFinite(height) || height <= 0) return
     this.fitted = Math.ceil(height)
     this.layout()
   }
@@ -113,10 +115,12 @@ export class Overlay {
         width: FIND_BAR.width,
         height: FIND_BAR.height,
       })
-    } else if (this.state.kind === 'site-controls' || this.state.kind === 'theme-editor') {
+    } else if (this.state.kind === 'site-controls' || this.state.kind === 'theme-editor' || this.state.kind === 'permission') {
       const a = this.anchor ?? { x: 20, y: 40, width: 0, height: 0 }
       const wanted =
-        this.state.kind === 'theme-editor' ? THEME_EDITOR_HEIGHT : (this.fitted ?? SITE_CONTROLS_HEIGHT)
+        this.state.kind === 'theme-editor'
+          ? THEME_EDITOR_HEIGHT
+          : (this.fitted ?? (this.state.kind === 'permission' ? PERMISSION_HEIGHT : SITE_CONTROLS_HEIGHT))
       // L'éditeur de thème s'ouvre à côté de la sidebar ; les menus, sous leur bouton.
       const top = this.state.kind === 'theme-editor' ? Math.max(8, Math.min(Math.round(a.y - 20), height - wanted - 8)) : Math.round(a.y + a.height - 2)
       // Le bord du menu (et non de la vue) tombe à ~22 px à gauche du centre du bouton.

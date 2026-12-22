@@ -1404,6 +1404,87 @@ html[data-view='fly'] {
   --sc-on-fg: #18181b;
 }
 
+/* ── Demande d'autorisation (caméra, micro…) : même habillage que les contrôles du site ── */
+
+.popover.permission-prompt {
+  padding: 12px 12px 10px;
+}
+
+.permission-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.permission-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.permission-text strong {
+  font-weight: 650;
+}
+
+.permission-remember {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 2px 0;
+  color: var(--sb-muted);
+  font-size: 12px;
+  cursor: default;
+}
+
+.permission-remember input {
+  margin: 0;
+  accent-color: var(--sb-text);
+}
+
+.permission-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.permission-button {
+  height: 32px;
+  border-radius: 9px;
+  background: var(--sc-tile);
+  box-shadow: var(--sc-tile-shadow);
+  color: var(--sb-text);
+  font-size: 13px;
+  font-weight: 550;
+  transition:
+    background-color 120ms ease,
+    transform 120ms var(--ease-out);
+}
+
+.permission-button:hover {
+  background: var(--sc-tile-hover);
+}
+
+.permission-button.primary {
+  background: var(--sb-text);
+  color: var(--sc-on-fg);
+}
+
+.permission-button.primary:hover {
+  background: var(--sb-text);
+  filter: brightness(1.15);
+}
+
+.permission-button:active {
+  transform: scale(0.96);
+}
+
+.permission-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* Tuiles blanches (actions rapides, extensions, pastilles du bas). */
 .site-tile,
 .extension-tile,
@@ -3672,4 +3753,8 @@ html[data-view='update'] {
   border-radius: 4px;
   background: var(--surface-hover);
   font-size: 0.92em;
+}
+
+.popover.permission-prompt:focus {
+  outline: none;
 }

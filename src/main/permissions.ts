@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, app, dialog, systemPreferences, type Session } from 'electron'
+import { BrowserWindow, app, dialog, systemPreferences, type Session, type WebContents } from 'electron'
+import type { PermissionIcon } from '../shared/ipc'
 import { checkPermission, type Decision } from './permissionCheck'
 
 /**
@@ -103,9 +104,44 @@ function mediaLabel(mediaTypes: string[] | undefined): string {
   return LABELS.media
 }
 
-async function ask(origin: string, label: string): Promise<{ decision: Decision; rememberIt: boolean }> {
+/** Demande affichée à l'utilisateur. */
+export interface PermissionPrompt {
+  host: string
+  /** Fin de phrase : « {host} souhaite {label} ». */
+  label: string
+  icon: PermissionIcon
+}
+
+export interface PermissionAnswer {
+  decision: Decision
+  rememberIt: boolean
+}
+
+/**
+ * Affiche la demande dans la fenêtre qui porte l'onglet (pop-up intégré sous la barre d'adresse).
+ * Renvoie null si aucune fenêtre de Browsy n'affiche cette page : on retombe alors sur le dialogue système.
+ */
+type Prompter = (wc: WebContents, prompt: PermissionPrompt) => Promise<PermissionAnswer> | null
+let prompter: Prompter | null = null
+
+export function setPermissionPrompter(fn: Prompter): void {
+  prompter = fn
+}
+
+/** Demandes en cours, par page et permission : un site qui redemande avant la réponse n'ouvre pas un second pop-up. */
+const inflight = new Map<string, Promise<PermissionAnswer>>()
+
+function ask(wc: WebContents, key: string, prompt: PermissionPrompt): Promise<PermissionAnswer> {
+  const id = `${wc.id}|${key}`
+  const pending = inflight.get(id)
+  if (pending) return pending
+  const answer = (prompter?.(wc, prompt) ?? askNatively(prompt)).finally(() => inflight.delete(id))
+  inflight.set(id, answer)
+  return answer
+}
+
+async function askNatively({ host, label }: PermissionPrompt): Promise<PermissionAnswer> {
   const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-  const host = origin.replace(/^https?:\/\//, '')
   const options = {
     type: 'question' as const,
     message: `${host} souhaite ${label}`,
@@ -117,6 +153,13 @@ async function ask(origin: string, label: string): Promise<{ decision: Decision;
   }
   const result = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options)
   return { decision: result.response === 0 ? 'allow' : 'deny', rememberIt: result.checkboxChecked }
+}
+
+function iconOf(permission: string, mediaTypes: string[] | undefined): PermissionIcon {
+  if (permission === 'media') return mediaTypes?.includes('video') ? 'camera' : 'mic'
+  if (permission === 'geolocation') return 'location'
+  if (permission === 'notifications') return 'notifications'
+  return 'shield'
 }
 
 async function ensureSystemAccess(mediaTypes: string[] | undefined): Promise<boolean> {
@@ -142,7 +185,8 @@ export function installPermissionHandler(ses: Session): void {
 
     let decision = load()[key]
     if (!decision) {
-      const answer = await ask(origin, label)
+      const host = origin.replace(/^https?:\/\//, '')
+      const answer = await ask(wc, key, { host, label, icon: iconOf(permission, mediaTypes) })
       decision = answer.decision
       if (answer.rememberIt) remember(key, decision)
     }

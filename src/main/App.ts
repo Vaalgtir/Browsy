@@ -12,7 +12,7 @@ import { loadUi } from './floating'
 import { History } from './history'
 import { LittleWindow } from './LittleWindow'
 import { buildMenu } from './menu'
-import { installPermissionHandler } from './permissions'
+import { installPermissionHandler, setPermissionPrompter } from './permissions'
 import { Profiles, type ProfileContext } from './profiles'
 import { resetAndRelaunch } from './reset'
 import { StateStore } from './store'
@@ -77,6 +77,14 @@ export class App {
         return browser.win
       },
     }))
+    // Demandes d'autorisation : pop-up intégré dans la fenêtre qui affiche la page.
+    setPermissionPrompter((wc, prompt) => {
+      for (const browser of this.windows) {
+        const id = browser.tabIdOf(wc)
+        if (id) return browser.askPermission(id, wc, prompt)
+      }
+      return null
+    })
     setInterval(() => this.archiveStale(), ARCHIVE_CHECK_MS)
   }
 
