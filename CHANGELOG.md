@@ -6,6 +6,8 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+## [0.2.0] — 2026-12-22
+
 ### ⚠️ Changements cassants
 
 - Les cookies sont chiffrés sur le disque, avec une clé gardée dans le trousseau de macOS. Vos connexions sont conservées, mais revenir ensuite à une version précédente de Browsy vous déconnecterait de vos sites. Après une mise à jour, macOS peut demander l'accès à « Browsy Safe Storage » : saisissez le mot de passe de votre session et choisissez « Toujours autoriser ».
