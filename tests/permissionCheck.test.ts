@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkPermission } from '../src/main/permissionCheck'
+import { checkPermission, isUnscopedExternal, permissionKey } from '../src/main/permissionCheck'
 
 const site = 'https://meet.example.com'
 
@@ -27,5 +27,23 @@ describe('checkPermission', () => {
   it('ne confond pas deux permissions au préfixe commun', () => {
     const decisions = { [`${site}|midiSysex`]: 'deny' as const }
     expect(checkPermission(decisions, site, 'midi')).toBe(true)
+  })
+})
+
+describe('permissionKey', () => {
+  it('distingue les applications externes par type de lien', () => {
+    const zoom = permissionKey(site, 'openExternal', { externalURL: 'ZoomMtg://zoom.us/join?confno=1' })
+    expect(zoom).toBe(`${site}|openExternal:zoommtg`)
+    expect(permissionKey(site, 'openExternal', { externalURL: 'slack://open' })).not.toBe(zoom)
+    expect(isUnscopedExternal(zoom)).toBe(false)
+  })
+
+  it('signale un accord valable pour toutes les applications', () => {
+    expect(isUnscopedExternal(permissionKey(site, 'openExternal', {}))).toBe(true)
+  })
+
+  it('garde le format des autres permissions', () => {
+    expect(permissionKey(site, 'media', { mediaTypes: ['video', 'audio'] })).toBe(`${site}|media:audio+video`)
+    expect(permissionKey(site, 'notifications', {})).toBe(`${site}|notifications`)
   })
 })
