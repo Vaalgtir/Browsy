@@ -59,10 +59,11 @@ export function AboutSection({ state }: { state: UiState }) {
             )}
           </div>
         </div>
+        <ChromiumRow state={state} />
         <div className="settings-row">
           <div className="settings-label">
             <span>Vérifier automatiquement</span>
-            <small>Au lancement, puis toutes les 6 heures. Une pop-up en bas à gauche propose la nouvelle version.</small>
+            <small>Browsy et Chromium, au lancement puis toutes les 6 heures. Une pop-up en bas à gauche signale la nouvelle version.</small>
           </div>
           <div className="settings-control">
             <button
@@ -100,6 +101,42 @@ export function AboutSection({ state }: { state: UiState }) {
         </div>
       </section>
     </>
+  )
+}
+
+/** Chromium embarqué, face à la dernière release stable d'Electron. */
+function ChromiumRow({ state }: { state: UiState }) {
+  const { current, electron, upgrade, chromeStable, checking, checkedAt, error } = state.update.chromium
+  const time = checkedAt && new Date(checkedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return (
+    <div className="settings-row">
+      <div className="settings-label">
+        <span>
+          Chromium {current} · Electron {electron}
+        </span>
+        {upgrade ? (
+          <small className="about-warning">
+            Electron {upgrade.electron} (publié le {new Date(upgrade.date).toLocaleDateString('fr-FR')}) embarque Chromium {upgrade.chrome} : correctifs de sécurité à intégrer dans
+            Browsy.
+          </small>
+        ) : checking ? (
+          <small>Vérification de Chromium…</small>
+        ) : checkedAt && !error ? (
+          <small>À jour : aucune release stable d'Electron n'embarque de Chromium plus récent (vérifié à {time}).</small>
+        ) : (
+          !error && <small>Pas encore vérifié depuis le lancement.</small>
+        )}
+        {error && <small className="about-error">{error}</small>}
+        {chromeStable && <small>Chrome stable pour macOS : {chromeStable}.</small>}
+      </div>
+      {upgrade && (
+        <div className="settings-control">
+          <button className="settings-button" onClick={() => void dispatch({ type: 'tab.new', url: upgrade.pageUrl })}>
+            Voir la release Electron
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 

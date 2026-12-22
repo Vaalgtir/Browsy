@@ -269,18 +269,30 @@ export class App {
 
   // ── Mises à jour ────────────────────────────────────────────────────────
 
-  /** Menu « Rechercher les mises à jour… » : la pop-up si une version existe, sinon un message. */
+  /**
+   * Menu « Rechercher les mises à jour… » (Browsy et Chromium) : la pop-up si une version de Browsy existe,
+   * sinon un message, qui signale aussi un Chromium en retard (sa pop-up réapparaît).
+   */
   async checkUpdatesFromMenu(): Promise<void> {
     const state = await this.updater.check()
+    const { chromium } = state
+    if (chromium.upgrade) chromium.dismissed = false
     if (state.status === 'available' && !state.error) {
       state.dismissed = false
       this.changed()
       return
     }
+    this.changed()
+    const embedded = `Chromium ${chromium.current} (Electron ${chromium.electron})`
+    const chromiumLine = chromium.upgrade
+      ? `${embedded} : Electron ${chromium.upgrade.electron} embarque Chromium ${chromium.upgrade.chrome}, plus récent.`
+      : chromium.error ?? `${embedded} : à jour.`
     const options: Electron.MessageBoxOptions =
       state.status === 'up-to-date'
-        ? { type: 'info', message: 'Browsy est à jour', detail: `Version ${state.current}, la plus récente.` }
-        : { type: 'warning', message: 'Recherche de mises à jour impossible', detail: state.error ?? '' }
+        ? chromium.upgrade
+          ? { type: 'warning', message: 'Browsy est à jour, mais pas son Chromium', detail: `Version ${state.current}, la plus récente.\n${chromiumLine}` }
+          : { type: 'info', message: 'Browsy est à jour', detail: `Version ${state.current}, la plus récente.\n${chromiumLine}` }
+        : { type: 'warning', message: 'Recherche de mises à jour impossible', detail: `${state.error ?? ''}\n${chromiumLine}`.trim() }
     await dialog.showMessageBox(options)
   }
 

@@ -3398,6 +3398,10 @@ html[data-view='update'] {
   background: #2f9e5b;
 }
 
+.update-icon.warning {
+  background: var(--danger);
+}
+
 .update-title {
   display: flex;
   flex-direction: column;
@@ -3579,6 +3583,11 @@ html[data-view='update'] {
 
 .about-error {
   color: var(--danger) !important;
+}
+
+.about-warning {
+  color: var(--danger) !important;
+  font-weight: 500;
 }
 
 .settings-button.primary {

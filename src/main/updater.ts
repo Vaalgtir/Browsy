@@ -8,7 +8,8 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { app, net } from 'electron'
 import { compareVersions, notesBetween, parseChangelog, type ChangelogEntry } from '../shared/changelog'
-import type { UpdateState } from '../shared/ipc'
+import { electronUpgrade, updatePopupKind, type ElectronRelease } from '../shared/chromium'
+import type { ChromiumState, UpdateState } from '../shared/ipc'
 import bundledChangelog from '../../CHANGELOG.md?raw'
 
 const run = promisify(execFile)
@@ -16,6 +17,10 @@ const run = promisify(execFile)
 const REPO = 'Vaalgtir/Browsy'
 /** Dernière release publiée. BROWSY_UPDATE_FEED : JSON au même format, pour les tests. */
 const FEED = process.env.BROWSY_UPDATE_FEED ?? `https://api.github.com/repos/${REPO}/releases/latest`
+/** Releases d'Electron avec le Chromium de chacune. BROWSY_ELECTRON_FEED : même format, pour les tests. */
+const ELECTRON_FEED = process.env.BROWSY_ELECTRON_FEED ?? 'https://releases.electronjs.org/releases.json'
+/** Dernière version stable de Chrome pour macOS (indicative). */
+const CHROME_FEED = process.env.BROWSY_CHROME_FEED ?? 'https://versionhistory.googleapis.com/v1/chrome/platforms/mac_arm64/channels/stable/versions?pageSize=1'
 const ZIP_ASSET = 'Browsy-mac-arm64.zip'
 const FIRST_CHECK_MS = 30_000
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
@@ -92,14 +97,29 @@ export class Updater {
       error: null,
       checkedAt: null,
       dismissed: false,
+      chromium: {
+        current: process.versions.chrome,
+        electron: process.versions.electron,
+        upgrade: null,
+        chromeStable: null,
+        checking: false,
+        checkedAt: null,
+        error: null,
+        dismissed: false,
+      },
     }
   }
 
-  /** Vérifications automatiques (app installée, ou flux de test). */
+  /**
+   * Vérifications automatiques, au lancement puis toutes les 6 heures. Browsy : app installée, ou flux de test.
+   * Chromium : toujours, mode développement compris (c'est là qu'on passe à un Electron plus récent).
+   */
   start(): void {
-    if (!app.isPackaged && !process.env.BROWSY_UPDATE_FEED) return
+    const browsy = app.isPackaged || !!process.env.BROWSY_UPDATE_FEED
     const auto = () => {
-      if (this.autoCheck() && (this.state.status === 'idle' || this.state.status === 'up-to-date' || this.state.status === 'updated')) void this.check()
+      if (!this.autoCheck()) return
+      if (browsy && (this.state.status === 'idle' || this.state.status === 'up-to-date' || this.state.status === 'updated')) void this.check()
+      else void this.checkChromium()
     }
     setTimeout(auto, FIRST_CHECK_MS)
     setInterval(auto, CHECK_EVERY_MS)
@@ -120,8 +140,46 @@ export class Updater {
     return parseChangelog(bundledChangelog)
   }
 
-  /** Cherche une version plus récente. Renvoie l'état obtenu (pour le menu, qui affiche un message). */
+  /** Cherche une version plus récente de Browsy et de Chromium. Renvoie l'état obtenu (pour le menu, qui affiche un message). */
   async check(): Promise<UpdateState> {
+    await Promise.all([this.checkBrowsy(), this.checkChromium()])
+    return this.state
+  }
+
+  /**
+   * Chromium embarqué face aux releases stables d'Electron : une release qui embarque un Chromium plus récent
+   * signifie des correctifs (de sécurité notamment) que Browsy n'a pas encore.
+   */
+  async checkChromium(): Promise<ChromiumState> {
+    const chromium = this.state.chromium
+    if (chromium.checking) return chromium
+    this.setChromium({ checking: true })
+    try {
+      const [releases, chromeStable] = await Promise.all([
+        fetchJson<ElectronRelease[]>(ELECTRON_FEED, 'application/json'),
+        fetchJson<{ versions?: { version: string }[] }>(CHROME_FEED, 'application/json')
+          .then((r) => r.versions?.[0]?.version ?? null)
+          .catch(() => chromium.chromeStable),
+      ])
+      if (!Array.isArray(releases)) throw new Error('liste des releases Electron illisible')
+      const found = electronUpgrade(releases, chromium.current)
+      const upgrade = found && { electron: found.version, chrome: found.chrome, date: found.date, pageUrl: `https://github.com/electron/electron/releases/tag/v${found.version}` }
+      this.setChromium({
+        checking: false,
+        upgrade,
+        chromeStable,
+        checkedAt: Date.now(),
+        error: null,
+        // Une fois fermée, la pop-up ne revient que pour un Chromium plus récent.
+        dismissed: upgrade !== null && upgrade.chrome === chromium.upgrade?.chrome ? chromium.dismissed : false,
+      })
+    } catch (error) {
+      this.setChromium({ checking: false, error: `Vérification de Chromium impossible : ${message(error)}`, checkedAt: Date.now() })
+    }
+    return this.state.chromium
+  }
+
+  private async checkBrowsy(): Promise<UpdateState> {
     if (this.state.status === 'checking' || this.state.status === 'downloading' || this.state.status === 'installing') return this.state
     this.set({ status: 'checking', error: null })
     try {
@@ -161,8 +219,10 @@ export class Updater {
     return parseChangelog(`## [${version}]\n\n${release.body ?? ''}`)
   }
 
+  /** Ferme la pop-up affichée : celle de Browsy si elle est visible, sinon l'alerte Chromium. */
   dismiss(): void {
-    this.set({ dismissed: true })
+    if (updatePopupKind(this.state) === 'chromium') this.setChromium({ dismissed: true })
+    else this.set({ dismissed: true })
   }
 
   /** Télécharge la nouvelle version, la vérifie, puis la met en place après la fermeture de Browsy et la relance. */
@@ -249,6 +309,11 @@ export class Updater {
     this.set({ progress: value })
   }
 
+  setChromium(patch: Partial<ChromiumState>): void {
+    Object.assign(this.state.chromium, patch)
+    this.onChange()
+  }
+
   private set(patch: Partial<UpdateState>): void {
     Object.assign(this.state, patch)
     if (patch.progress === 0) this.lastProgressSent = 0
@@ -260,8 +325,8 @@ function releasePage(version: string): string {
   return `https://github.com/${REPO}/releases/tag/v${version}`
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  return JSON.parse(await fetchText(url, 'application/vnd.github+json')) as T
+async function fetchJson<T>(url: string, accept = 'application/vnd.github+json'): Promise<T> {
+  return JSON.parse(await fetchText(url, accept)) as T
 }
 
 async function fetchText(url: string, accept = '*/*'): Promise<string> {

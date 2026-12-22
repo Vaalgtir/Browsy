@@ -6,6 +6,10 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Ajouts
+
+- Browsy vérifie aussi que son Chromium est à jour : au lancement, toutes les 6 heures et à chaque « Rechercher les mises à jour », il compare le Chromium embarqué aux dernières releases stables d'Electron. Si l'une d'elles apporte un Chromium plus récent (et ses correctifs de sécurité), une pop-up le signale, et Réglages › À propos affiche la version embarquée, celle disponible et la dernière version stable de Chrome.
+
 ## [0.1.4] — 2026-12-21
 
 ### Modifications
