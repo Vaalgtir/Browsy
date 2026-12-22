@@ -9,6 +9,7 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 ### Modifications
 
 - Le titre d'un onglet épinglé dont on a quitté l'adresse d'origine s'affiche dans la couleur normale du texte, et non plus en gris.
+- Fermer l'onglet actif ramène à l'onglet utilisé juste avant, et non plus à son voisin dans la liste.
 
 ## [0.1.7] — 2026-12-22
 
