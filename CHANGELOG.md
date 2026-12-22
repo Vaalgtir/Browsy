@@ -6,6 +6,8 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+## [0.1.6] — 2026-12-22
+
 ### Modifications
 
 - Les demandes d'autorisation des sites (caméra, micro, position, cookies…) s'affichent dans un pop-up intégré sous la barre d'adresse, aux couleurs du Space, et non plus dans une fenêtre macOS. Le pop-up attend sur l'onglet qui a fait la demande et revient quand on y retourne ; Échap refuse sans mémoriser.

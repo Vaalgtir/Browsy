@@ -1,6 +1,6 @@
 {
   "name": "browsy",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "Navigateur perso façon Arc, sur Electron",
   "license": "MIT",
