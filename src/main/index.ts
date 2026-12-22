@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { app, ipcMain, session, type WebContents } from 'electron'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
 import type { BrowserAction, ImportOptions, ImportSourceId, LittleAction, OverlayAction } from '../shared/ipc'
@@ -13,8 +14,10 @@ import { applyPendingReset } from './reset'
 
 app.setName('Browsy')
 app.userAgentFallback = CHROME_USER_AGENT
-// Dev : profil séparé (tests automatisés sans toucher aux sessions de l'utilisateur).
+// Dev : profil séparé. L'app installée chiffre ses cookies (fuse posé à l'empaquetage, voir electronFuses dans
+// package.json) ; l'Electron de développement ne sait pas les lire et abîmerait les connexions en partageant son profil.
 if (process.env.BROWSY_USER_DATA) app.setPath('userData', process.env.BROWSY_USER_DATA)
+else if (!app.isPackaged) app.setPath('userData', join(app.getPath('appData'), 'Browsy-dev'))
 // Dev : captures automatisées même quand la fenêtre est cachée derrière d'autres fenêtres.
 if (process.env.BROWSY_CAPTURE) {
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')

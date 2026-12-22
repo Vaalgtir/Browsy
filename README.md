@@ -238,7 +238,7 @@ npm run dev
 
 L'interface se recharge à chaud à chaque modification de `src/renderer/`. Les changements dans `src/main/` relancent l'application.
 
-> **Attention** : `npm run dev` utilise par défaut le même profil que l'application installée (`~/Library/Application Support/Browsy/`). Pour expérimenter sans toucher à tes onglets et à tes connexions, isole le profil :
+> `npm run dev` utilise son propre profil (`~/Library/Application Support/Browsy-dev/`), distinct de celui de l'application installée : celle-ci chiffre ses cookies, que l'Electron de développement ne sait pas lire. Ne pointe jamais `BROWSY_USER_DATA` vers le profil de l'application installée. Pour repartir d'un profil vierge :
 >
 > ```sh
 > BROWSY_USER_DATA=/tmp/browsy-test npm run dev
