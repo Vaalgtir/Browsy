@@ -139,7 +139,7 @@ Browsy est un navigateur complet : il affiche les sites comme Google Chrome (mê
 ### Profils et extensions
 
 - **Profils** : chaque profil a sa propre session (cookies, connexions, stockage, extensions). Chaque Space est rattaché à un profil, ce qui permet par exemple un Space « Travail » connecté au compte Google pro. Réglages › Profils.
-- **Extensions Chrome** : installation et suppression directement depuis le [Chrome Web Store](https://chromewebstore.google.com), popups, icônes épinglables dans la barre d'adresse. Testées : uBlock Origin, AdGuard, LastPass, Wappalyzer, Redux DevTools, entre autres.
+- **Extensions Chrome** : installation (après confirmation des accès demandés) et suppression directement depuis le [Chrome Web Store](https://chromewebstore.google.com), popups, icônes épinglables dans la barre d'adresse. Testées : uBlock Origin, AdGuard, LastPass, Wappalyzer, Redux DevTools, entre autres.
 - **Identité Chrome** : user-agent et Client Hints identiques à Google Chrome, pour que les sites (connexion Google notamment) ne refusent pas le navigateur.
 - **Permissions** : comme Chrome, Browsy demande avant d'autoriser un site à utiliser la caméra, le micro, la position, les notifications… et mémorise la réponse par site.
 
@@ -238,7 +238,7 @@ npm run dev
 
 L'interface se recharge à chaud à chaque modification de `src/renderer/`. Les changements dans `src/main/` relancent l'application.
 
-> **Attention** : `npm run dev` utilise par défaut le même profil que l'application installée (`~/Library/Application Support/Browsy/`). Pour expérimenter sans toucher à tes onglets et à tes connexions, isole le profil :
+> `npm run dev` utilise son propre profil (`~/Library/Application Support/Browsy-dev/`), distinct de celui de l'application installée : celle-ci chiffre ses cookies, que l'Electron de développement ne sait pas lire. Ne pointe jamais `BROWSY_USER_DATA` vers le profil de l'application installée. Pour repartir d'un profil vierge :
 >
 > ```sh
 > BROWSY_USER_DATA=/tmp/browsy-test npm run dev

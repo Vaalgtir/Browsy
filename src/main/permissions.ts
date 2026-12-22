@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, app, dialog, systemPreferences, type Session, type WebContents } from 'electron'
 import type { PermissionIcon } from '../shared/ipc'
-import { checkPermission, type Decision } from './permissionCheck'
+import { checkPermission, isUnscopedExternal, permissionKey, schemeOf, type Decision } from './permissionCheck'
 
 /**
  * Electron accorde par défaut toutes les permissions aux sites. On fait comme Chrome :
@@ -41,6 +41,7 @@ function load(): Record<string, Decision> {
     } catch {
       decisions = {}
     }
+    for (const key of Object.keys(decisions!)) if (isUnscopedExternal(key)) delete decisions![key]
   }
   return decisions!
 }
@@ -54,13 +55,14 @@ function remember(key: string, decision: Decision | null): void {
 /** Libellé lisible d'une clé « origine|permission[:médias] ». */
 function labelOf(key: string): string {
   const [, rest = ''] = key.split('|')
-  const [permission, media] = rest.split(':')
+  const [permission, scope] = rest.split(':')
   if (permission === 'media') {
-    const types = media?.split('+') ?? []
+    const types = scope?.split('+') ?? []
     if (types.includes('video') && types.includes('audio')) return 'Caméra et micro'
     if (types.includes('video')) return 'Caméra'
     if (types.includes('audio')) return 'Micro'
   }
+  if (permission === 'openExternal' && scope) return `Applications externes (${scope}:)`
   const names: Record<string, string> = {
     notifications: 'Notifications',
     geolocation: 'Position',
@@ -102,6 +104,14 @@ function mediaLabel(mediaTypes: string[] | undefined): string {
   if (video) return 'utiliser votre caméra'
   if (audio) return 'utiliser votre micro'
   return LABELS.media
+}
+
+/** Nomme l'application qui s'ouvrirait, pour que l'accord porte sur elle et pas sur n'importe quelle autre. */
+function externalLabel(url: string | undefined): string {
+  const scheme = schemeOf(url)
+  if (!url || !scheme) return LABELS.openExternal
+  const name = app.getApplicationNameForProtocol(url)
+  return name ? `ouvrir ${name} (liens « ${scheme}: »)` : `ouvrir une application externe (liens « ${scheme}: »)`
 }
 
 /** Demande affichée à l'utilisateur. */
@@ -180,15 +190,22 @@ export function installPermissionHandler(ses: Session): void {
 
     const origin = originOf(url)
     const mediaTypes = 'mediaTypes' in details ? (details.mediaTypes as string[]) : undefined
-    const key = `${origin}|${permission}${mediaTypes?.length ? `:${[...mediaTypes].sort().join('+')}` : ''}`
-    const label = permission === 'media' ? mediaLabel(mediaTypes) : (LABELS[permission] ?? `utiliser « ${permission} »`)
+    const externalURL = 'externalURL' in details ? details.externalURL : undefined
+    const key = permissionKey(origin, permission, { mediaTypes, externalURL })
+    const label =
+      permission === 'media'
+        ? mediaLabel(mediaTypes)
+        : permission === 'openExternal'
+          ? externalLabel(externalURL)
+          : (LABELS[permission] ?? `utiliser « ${permission} »`)
 
     let decision = load()[key]
     if (!decision) {
       const host = origin.replace(/^https?:\/\//, '')
       const answer = await ask(wc, key, { host, label, icon: iconOf(permission, mediaTypes) })
       decision = answer.decision
-      if (answer.rememberIt) remember(key, decision)
+      // Lien externe au type illisible : l'accord vaudrait pour toutes les applications, on ne le retient pas.
+      if (answer.rememberIt && !isUnscopedExternal(key)) remember(key, decision)
     }
     if (decision === 'allow' && permission === 'media') return callback(await ensureSystemAccess(mediaTypes))
     callback(decision === 'allow')

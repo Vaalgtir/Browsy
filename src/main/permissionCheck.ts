@@ -1,5 +1,24 @@
 export type Decision = 'allow' | 'deny'
 
+/** Schéma d'un lien externe (« zoommtg » pour zoommtg://…), ou null s'il est illisible. */
+export function schemeOf(url: string | undefined): string | null {
+  return /^([a-z][a-z0-9+.-]*):/i.exec(url ?? '')?.[1].toLowerCase() ?? null
+}
+
+/**
+ * Clé d'une décision : « origine|permission[:précision] ». La précision limite l'accord à ce qui a été
+ * demandé : les médias (« audio+video »), ou le type de lien pour l'ouverture d'une application externe.
+ */
+export function permissionKey(origin: string, permission: string, details: { mediaTypes?: string[]; externalURL?: string }): string {
+  const scope = permission === 'openExternal' ? schemeOf(details.externalURL) : [...(details.mediaTypes ?? [])].sort().join('+')
+  return `${origin}|${permission}${scope ? `:${scope}` : ''}`
+}
+
+/** Accord d'avant la version par type de lien : il valait pour toutes les applications, on ne le reprend pas. */
+export function isUnscopedExternal(key: string): boolean {
+  return key.endsWith('|openExternal')
+}
+
 /**
  * Permissions que Chromium fait toujours passer par une vraie demande (getUserMedia,
  * getCurrentPosition, clipboard.readText…) : c'est là que Browsy affiche son pop-up.
