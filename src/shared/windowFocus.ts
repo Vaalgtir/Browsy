@@ -12,3 +12,11 @@ export function focusTargetOf(overlay: OverlayState['kind'], overlayFocused: boo
   if (overlay === 'find') return overlayFocused ? 'overlay' : 'page'
   return 'overlay'
 }
+
+/**
+ * ⌘W ferme-t-il l'overlay au lieu de l'onglet ? Oui, sauf pour la recherche et les demandes d'autorisation :
+ * elles accompagnent la page et disparaissent avec son onglet.
+ */
+export function closesBeforeTab(overlay: OverlayState['kind']): boolean {
+  return overlay !== 'hidden' && overlay !== 'find' && overlay !== 'permission'
+}

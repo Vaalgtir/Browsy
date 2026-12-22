@@ -10,6 +10,7 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 - Les extensions peuvent copier dans le presse-papier : leurs boutons « Copier » fonctionnent, sans redemander l'autorisation à chaque lancement.
 - La page retrouve le clavier quand on revient sur Browsy depuis une autre application ou qu'un popup d'extension se ferme. Avant, la barre latérale le gardait : la page se croyait inactive, ce qui pouvait bloquer la copie et certaines extensions.
+- ⌘W ferme la barre de commande quand elle est ouverte (ou l'aperçu, le menu ou la boîte de dialogue affichés) et ramène à l'onglet en cours. Avant, il fermait l'onglet caché derrière.
 
 ## [0.2.0] — 2026-12-22
 

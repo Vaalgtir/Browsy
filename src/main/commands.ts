@@ -67,6 +67,7 @@ export const COMMANDS: Command[] = [
     accelerator: 'CmdOrCtrl+W',
     separator: true,
     run: (b) => {
+      if (b.dismissOverlay()) return
       const id = b.activeTabId
       if (id) b.closeTab(id)
       else if (b.isPrivate || b.app.windowCount > 1) b.win.close()

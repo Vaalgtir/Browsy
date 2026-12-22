@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { BrowserWindow, Menu, WebContentsView, app as electronApp, clipboard, net, screen, type WebContents } from 'electron'
 import QRCode from 'qrcode'
-import { focusTargetOf } from '../shared/windowFocus'
+import { closesBeforeTab, focusTargetOf } from '../shared/windowFocus'
 import type { BrowserAction, DialogSpec, ExtensionInfo, ImportOptions, ImportResult, LittleAction, OverlayAction, OverlayState, PeekBackdrop, SiteInfo, Suggestion, Toast, UiEvent, UiState } from '../shared/ipc'
 import { normalizeForMatch, pickCompletion } from '../shared/autocomplete'
 import { updatePopupKind } from '../shared/chromium'
@@ -1100,6 +1100,13 @@ export class Browser {
     if (current.kind === 'peek') this.closePeek()
     else this.overlay.set({ kind: 'hidden' })
     this.activeWebContents()?.focus()
+  }
+
+  /** ⌘W : ferme ce qui recouvre la page (Command bar, Peek, menu…) plutôt que l'onglet. Faux s'il n'y avait rien à fermer. */
+  dismissOverlay(): boolean {
+    if (!closesBeforeTab(this.overlay.current.kind)) return false
+    this.closeOverlay()
+    return true
   }
 
   toggleDevMode(host = hostOf(this.state.tabs[this.activeTabId ?? '']?.url ?? '')): void {
