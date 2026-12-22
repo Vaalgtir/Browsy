@@ -150,6 +150,8 @@ export interface Suggestion {
   favicon?: string
   /** Identifiant de commande (kind = command). */
   command?: string
+  /** Texte complet à proposer en complétion inline dans le champ (première suggestion seulement). */
+  autocomplete?: string
 }
 
 export type PermissionDecision = 'allow' | 'deny'

@@ -6,6 +6,10 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Ajouts
+
+- La barre de recherche (⌘T) complète directement l'adresse des sites que vous visitez le plus : taper « in » propose instagram.com, la fin de l'adresse étant sélectionnée. Entrée ouvre le site, Tab ou → accepte la complétion, Retour arrière ou Échap l'annule et ⌥Entrée recherche le texte tapé. Les sites fréquentés remontent aussi en tête des suggestions, toutes pages confondues.
+
 ## [0.1.5] — 2026-12-22
 
 ### Ajouts

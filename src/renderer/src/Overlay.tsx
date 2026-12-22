@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { OverlayState, Suggestion } from '../../shared/ipc'
 import { IconArrowDown, IconArrowUp, IconClock, IconClose, IconGlobe, IconSearch, IconTabs } from './icons'
 import { PeekFrame } from './PeekFrame'
@@ -29,17 +29,25 @@ const close = () => browsy().dispatch({ type: 'overlay.close' })
  */
 function CommandBar({ overlay }: { overlay: Extract<OverlayState, { kind: 'command-bar' }> }) {
   const [input, setInput] = useState(overlay.initial)
+  // Fin d'adresse proposée en complétion inline, affichée sélectionnée après le texte tapé.
+  const [completion, setCompletion] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const request = useRef(0)
   // En mode « modifier l'URL », on n'affiche pas de suggestions tant que l'URL n'a pas été modifiée.
   const touched = useRef(overlay.mode === 'new-tab')
+  // Après un effacement, on ne repropose pas de complétion avant la frappe suivante.
+  const deleting = useRef(false)
 
   useEffect(() => {
     inputRef.current?.focus()
     inputRef.current?.select()
   }, [])
+
+  useLayoutEffect(() => {
+    if (completion) inputRef.current?.setSelectionRange(input.length, input.length + completion.length, 'backward')
+  }, [input, completion])
 
   useEffect(() => {
     if (!touched.current) return
@@ -49,8 +57,13 @@ function CommandBar({ overlay }: { overlay: Extract<OverlayState, { kind: 'comma
       .then((results) => {
         // Ignore les réponses arrivées dans le désordre.
         if (current !== request.current) return
+        const proposed = results[0]?.autocomplete
+        const fits = !!proposed && proposed.toLowerCase().startsWith(input.toLowerCase())
+        const next = fits && !deleting.current ? proposed.slice(input.length) : ''
+        setCompletion(next)
         setSuggestions(results)
-        setSelected(0)
+        // Complétion écartée (effacement) : Entrée garde le texte tapé, pas le site proposé.
+        setSelected(proposed && !next && proposed.toLowerCase() !== input.toLowerCase() && results.length > 1 ? 1 : 0)
       })
   }, [input])
 
@@ -59,17 +72,50 @@ function CommandBar({ overlay }: { overlay: Extract<OverlayState, { kind: 'comma
     browsy().dispatch({ type: 'commandBar.submit', input, suggestion })
   }
 
+  const onChange = (value: string) => {
+    touched.current = true
+    const shown = input + completion
+    deleting.current = value.length <= input.length
+    if (!deleting.current && completion && shown.toLowerCase().startsWith(value.toLowerCase())) {
+      // La frappe suit la complétion : on la garde tout de suite, sans attendre les suggestions.
+      setCompletion(shown.slice(value.length))
+    } else {
+      setCompletion('')
+      // Retour arrière sur la seule complétion : le texte tapé ne change pas, les suggestions non plus.
+      if (deleting.current && completion) setSelected(suggestions.length > 1 && suggestions[0]?.autocomplete ? 1 : 0)
+    }
+    setInput(value)
+  }
+
+  const acceptCompletion = () => {
+    setInput(input + completion)
+    setCompletion('')
+  }
+
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') return close()
+    if (e.key === 'Escape') {
+      if (!completion) return close()
+      e.preventDefault()
+      deleting.current = true
+      setCompletion('')
+      setSelected(suggestions.length > 1 && suggestions[0]?.autocomplete ? 1 : 0)
+      return
+    }
     if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n')) {
       e.preventDefault()
+      setCompletion('')
       setSelected((i) => Math.min(i + 1, suggestions.length - 1))
     } else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p')) {
       e.preventDefault()
+      setCompletion('')
       setSelected((i) => Math.max(i - 1, 0))
+    } else if (completion && (e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'End')) {
+      // Accepte la complétion ; le curseur se place en fin de champ.
+      if (e.key === 'Tab') e.preventDefault()
+      acceptCompletion()
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      // ⌥Entrée : utiliser le texte tel quel, sans la suggestion sélectionnée.
+      // ⌥Entrée : utiliser le texte tel quel, sans la suggestion sélectionnée ni la complétion.
       submit(e.altKey ? undefined : suggestions[selected])
     }
   }
@@ -81,14 +127,11 @@ function CommandBar({ overlay }: { overlay: Extract<OverlayState, { kind: 'comma
           <IconSearch />
           <input
             ref={inputRef}
-            value={input}
+            value={input + completion}
             placeholder="Rechercher ou saisir une URL"
             spellCheck={false}
             autoComplete="off"
-            onChange={(e) => {
-              touched.current = true
-              setInput(e.target.value)
-            }}
+            onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
           />
         </div>
