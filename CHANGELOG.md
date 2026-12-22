@@ -6,6 +6,10 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Modifications
+
+- Le titre d'un onglet épinglé dont on a quitté l'adresse d'origine s'affiche dans la couleur normale du texte, et non plus en gris.
+
 ## [0.1.7] — 2026-12-22
 
 ### Corrections
