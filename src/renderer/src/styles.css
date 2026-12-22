@@ -759,10 +759,6 @@ input.space-title.editing {
   opacity: 0.5;
 }
 
-.pinned-root {
-  color: var(--sb-muted);
-}
-
 .slash {
   margin: 0 5px;
   color: var(--sb-faint);
