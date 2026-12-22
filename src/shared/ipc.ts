@@ -104,6 +104,7 @@ export type BrowserAction =
   | { type: 'folder.new'; spaceId: Id }
   | { type: 'folder.toggle'; spaceId: Id; id: Id }
   | { type: 'folder.rename'; spaceId: Id; id: Id; title: string }
+  | { type: 'folder.move'; spaceId: Id; id: Id; parentId?: Id; index: number }
   | { type: 'folder.contextMenu'; spaceId: Id; id: Id }
   | { type: 'space.select'; id: Id }
   | { type: 'space.new' }

@@ -676,6 +676,7 @@ input.space-title.editing {
 }
 
 .today-divider {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -951,6 +952,7 @@ input.title.editing {
 }
 
 /* Repères de dépôt pendant un glisser-déposer. */
+.today-divider.drop-before::before,
 .row.drop-before::before,
 .row.drop-after::after {
   content: '';
@@ -963,6 +965,7 @@ input.title.editing {
   pointer-events: none;
 }
 
+.today-divider.drop-before::before,
 .row.drop-before::before {
   top: -2px;
 }
