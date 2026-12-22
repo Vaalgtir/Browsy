@@ -1,15 +1,17 @@
 name: CI, release et déploiement
 
 # - Vérifications à chaque push et pull request.
-# - Sur main, si la version de package.json n'a pas encore de release : compilation macOS et release GitHub
-#   (zip, empreinte SHA-256, CHANGELOG.md), lue par l'app pour ses mises à jour et par le site.
-# - Puis déploiement du site vitrine sur Coolify, seulement s'il a changé : nouvelle release (version et
-#   changelog affichés), ou fichiers lus par son build modifiés. Lancement manuel : déploiement forcé.
+# - La release GitHub (zip, empreinte SHA-256, CHANGELOG.md) est compilée et publiée depuis un Mac avec
+#   « npm run release » : les runners macOS hébergés restent parfois 15 min et plus en file d'attente.
+# - Déploiement du site vitrine sur Coolify, seulement s'il a changé : release publiée (version et changelog
+#   affichés), ou push sur main modifiant les fichiers lus par son build. Lancement manuel : déploiement forcé.
 
 on:
   push:
     branches: [main]
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -18,8 +20,12 @@ permissions:
 jobs:
   verifier:
     name: Vérifications
-    # Module natif (window-restoration) et Electron : macOS obligatoire.
-    runs-on: macos-latest
+    # Le script de release a déjà tout vérifié sur le commit publié.
+    if: github.event_name != 'release'
+    # Linux : les runners macOS de GitHub restent parfois longtemps en file d'attente. Le typecheck et les tests
+    # n'ont besoin ni d'Electron ni du module natif (macOS seulement) : installation sans scripts.
+    # La compilation macOS complète est faite par « npm run release ».
+    runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
       site: ${{ steps.site.outputs.changed }}
@@ -45,7 +51,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
       - name: Version et sa section du CHANGELOG
@@ -61,61 +67,17 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
-  release:
-    name: Release macOS
-    needs: verifier
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: macos-latest
-    permissions:
-      contents: write
-    outputs:
-      publiee: ${{ steps.existe.outputs.publier }}
-    env:
-      VERSION: ${{ needs.verifier.outputs.version }}
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Release déjà publiée ?
-        id: existe
-        run: |
-          if gh release view "v$VERSION" > /dev/null 2>&1; then
-            echo "La release v$VERSION existe déjà : rien à publier."
-            echo "publier=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "publier=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/setup-node@v4
-        if: steps.existe.outputs.publier == 'true'
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - name: Compilation de Browsy.app
-        if: steps.existe.outputs.publier == 'true'
-        run: |
-          npm ci --no-audit --no-fund
-          npm run package
-      - name: Archive, empreinte et notes
-        if: steps.existe.outputs.publier == 'true'
-        run: |
-          mkdir release
-          ditto -c -k --keepParent dist/mac-arm64/Browsy.app release/Browsy-mac-arm64.zip
-          cp release/Browsy-mac-arm64.zip "release/Browsy-$VERSION-mac-arm64.zip"
-          (cd release && for f in *.zip; do shasum -a 256 "$f" > "$f.sha256"; done)
-          cp CHANGELOG.md release/CHANGELOG.md
-          npm run -s changelog:notes -- "$VERSION" > notes.md
-      - name: Publication de la release v${{ env.VERSION }}
-        if: steps.existe.outputs.publier == 'true'
-        run: gh release create "v$VERSION" release/* --title "Browsy $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
-
   deployer:
     name: Déploiement du site
-    needs: [verifier, release]
-    # Après la release (le site affiche la nouvelle version et ses notes), ou si les fichiers du site ont changé.
-    # Le CHANGELOG seul ne compte pas : le site n'affiche que les versions publiées.
+    needs: verifier
+    # Après une release (le site affiche la nouvelle version et ses notes), ou si un push sur main a modifié les
+    # fichiers du site. Le CHANGELOG seul ne compte pas : le site n'affiche que les versions publiées.
     if: >-
-      always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-      && needs.verifier.result == 'success' && needs.release.result == 'success'
-      && (github.event_name == 'workflow_dispatch' || needs.release.outputs.publiee == 'true' || needs.verifier.outputs.site == 'true')
+      always() && (
+        github.event_name == 'release'
+        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.verifier.result == 'success')
+        || (github.event_name == 'push' && needs.verifier.result == 'success' && needs.verifier.outputs.site == 'true')
+      )
     runs-on: ubuntu-latest
     environment:
       name: production

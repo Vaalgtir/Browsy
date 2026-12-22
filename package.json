@@ -22,6 +22,7 @@
     "package": "npm run build:native && electron-vite build && electron-builder --mac --dir",
     "install-app": "npm run package && scripts/install-app.sh",
     "upgrade": "scripts/upgrade.sh",
+    "release": "scripts/release.sh",
     "changelog:notes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/changelog-notes.ts"
   },
   "devDependencies": {
