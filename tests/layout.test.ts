@@ -47,7 +47,7 @@ describe('barre d\'adresse', () => {
   it('reconnaît URL, localhost, IP et recherche', () => {
     expect(resolveInput('github.com')).toBe('https://github.com')
     expect(resolveInput('localhost:5173')).toBe('http://localhost:5173')
-    expect(resolveInput('37.187.113.57:8000')).toBe('http://37.187.113.57:8000')
+    expect(resolveInput('192.0.2.10:8000')).toBe('http://192.0.2.10:8000')
     expect(resolveInput('recette crêpes', 'duckduckgo')).toBe('https://duckduckgo.com/?q=recette%20cr%C3%AApes')
   })
 

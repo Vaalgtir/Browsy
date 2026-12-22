@@ -1,6 +1,6 @@
 # Déploiement du site vitrine
 
-Le site [browsy.doug-apes.fr](https://browsy.doug-apes.fr) est un site statique (Vite + React), servi par nginx dans un conteneur, sur le Coolify du serveur `37.187.113.57`.
+Le site [browsy.doug-apes.fr](https://browsy.doug-apes.fr) est un site statique (Vite + React), servi par nginx dans un conteneur, sur Coolify.
 
 ## Architecture
 
@@ -25,7 +25,7 @@ Les fichiers téléchargés (zip de Browsy, empreintes, changelog) ne sont pas s
 - Source : dépôt GitHub via une clé de déploiement en lecture seule.
 - **Auto-deploy coupé** : seule la CI déclenche un déploiement, après les vérifications.
 
-DNS (Cloudflare) : enregistrement `A browsy → 37.187.113.57`, proxifié (nuage orange).
+DNS (Cloudflare) : enregistrement `A browsy` vers le serveur Coolify, proxifié (nuage orange).
 
 ## CI
 
