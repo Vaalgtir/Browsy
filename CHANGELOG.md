@@ -6,14 +6,11 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
-### Ajouts
-
-- La barre de recherche (⌘T) complète directement l'adresse des sites que vous visitez le plus : taper « in » propose instagram.com, la fin de l'adresse étant sélectionnée. Entrée ouvre le site, Tab ou → accepte la complétion, Retour arrière ou Échap l'annule et ⌥Entrée recherche le texte tapé. Les sites fréquentés remontent aussi en tête des suggestions, toutes pages confondues.
-
 ## [0.1.5] — 2026-12-22
 
 ### Ajouts
 
+- La barre de recherche (⌘T) complète directement l'adresse des sites que vous visitez le plus : taper « in » propose instagram.com, la fin de l'adresse étant sélectionnée. Entrée ouvre le site, Tab ou → accepte la complétion, Retour arrière ou Échap l'annule et ⌥Entrée recherche le texte tapé. Les sites fréquentés remontent aussi en tête des suggestions, toutes pages confondues.
 - Browsy vérifie aussi que son Chromium est à jour : au lancement, toutes les 6 heures et à chaque « Rechercher les mises à jour », il compare le Chromium embarqué aux dernières releases stables d'Electron. Si l'une d'elles apporte un Chromium plus récent (et ses correctifs de sécurité), une pop-up le signale, et Réglages › À propos affiche la version embarquée, celle disponible et la dernière version stable de Chrome.
 
 ## [0.1.4] — 2026-12-21
