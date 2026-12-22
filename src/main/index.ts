@@ -9,6 +9,7 @@ import type { Browser } from './Browser'
 import { CHROME_USER_AGENT } from './chromeIdentity'
 import { attachDevProbe } from './devProbe'
 import { runScenarios } from './devScenario'
+import { registerExtensionClipboard } from './extensionClipboard'
 import { partitionOf } from './profiles'
 import { applyPendingReset } from './reset'
 
@@ -86,6 +87,7 @@ app.whenReady().then(async () => {
   // Icônes d'extensions (crx://) affichées dans l'UI, qui vit dans la session par défaut.
   ElectronChromeExtensions.handleCRXProtocol(session.defaultSession)
   registerIpc()
+  registerExtensionClipboard()
 
   browsy = new App()
   const browser = await browsy.start()
