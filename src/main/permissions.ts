@@ -1,13 +1,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, app, dialog, systemPreferences, type Session } from 'electron'
+import { checkPermission, type Decision } from './permissionCheck'
 
 /**
  * Electron accorde par défaut toutes les permissions aux sites. On fait comme Chrome :
  * on demande pour les permissions sensibles, et on mémorise la réponse par origine.
  */
-
-type Decision = 'allow' | 'deny'
 
 export interface StoredPermission {
   key: string
@@ -152,11 +151,10 @@ export function installPermissionHandler(ses: Session): void {
   })
 
   // Vérifications synchrones (Notification.permission, navigator.permissions.query…).
-  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
+  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
     if (ALWAYS_ALLOWED.has(permission)) return true
     if (requestingOrigin.startsWith('chrome-extension://')) return true
-    const prefix = `${originOf(requestingOrigin)}|${permission}`
-    return Object.entries(load()).some(([key, decision]) => key.startsWith(prefix) && decision === 'allow')
+    return checkPermission(load(), originOf(requestingOrigin), permission, details.mediaType)
   })
 
   // Partage d'écran (Google Meet…) : sélecteur système de macOS.

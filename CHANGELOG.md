@@ -6,6 +6,10 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Corrections
+
+- Les sites qui demandent la caméra, le micro, la position ou le presse-papiers affichent de nouveau la demande d'autorisation. Avant, ils voyaient ces accès comme déjà bloqués (la visio affichait « caméra bloquée ») et ne posaient jamais la question.
+
 ## [0.1.5] — 2026-12-22
 
 ### Ajouts
