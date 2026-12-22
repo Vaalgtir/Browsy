@@ -1,7 +1,8 @@
 import { join } from 'node:path'
-import { app, screen, session, type BrowserWindow, type Session, type WebContents } from 'electron'
+import { app, screen, session, type BrowserWindow, type Session, type WebContents, type WebFrameMain } from 'electron'
 import { ElectronChromeExtensions, type ChromeExtensionOptions } from 'electron-chrome-extensions'
 import { installChromeWebStore } from 'electron-chrome-web-store'
+import type { ManifestAccess } from '../shared/extensionPermissions'
 import { DEFAULT_PROFILE_ID, type Id } from '../shared/model'
 import { installChromeIdentity } from './chromeIdentity'
 import { installPermissionHandler } from './permissions'
@@ -15,6 +16,14 @@ export interface ProfileContext {
 
 /** Callbacks des API chrome.tabs / chrome.windows, branchés sur le navigateur. */
 export type ExtensionHooks = Pick<ChromeExtensionOptions, 'createTab' | 'selectTab' | 'removeTab' | 'createWindow'>
+
+/** Extension que l'utilisateur vient de demander à installer depuis le Chrome Web Store. */
+export interface ExtensionInstallRequest {
+  localizedName: string
+  manifest: { name?: string } & ManifestAccess
+  /** Page du Web Store d'où vient la demande. */
+  frame: WebFrameMain
+}
 
 export function partitionOf(profileId: Id): string {
   return `persist:profile-${profileId}`
@@ -44,7 +53,11 @@ export function extensionsPathOf(profileId: Id): string {
 export class Profiles {
   private readonly contexts = new Map<Id, Promise<ProfileContext>>()
 
-  constructor(private readonly hooks: (profileId: Id) => ExtensionHooks) {}
+  constructor(
+    private readonly hooks: (profileId: Id) => ExtensionHooks,
+    /** Demande à l'utilisateur s'il veut vraiment installer l'extension. */
+    private readonly confirmInstall: (request: ExtensionInstallRequest) => Promise<boolean>,
+  ) {}
 
   get(profileId: Id): Promise<ProfileContext> {
     let context = this.contexts.get(profileId)
@@ -75,6 +88,7 @@ export class Profiles {
       session: ses,
       allowUnpackedExtensions: true,
       extensionsPath: extensionsPathOf(profileId),
+      beforeInstall: async (details) => ({ action: (await this.confirmInstall(details)) ? 'allow' : 'deny' }),
     })
     return { id: profileId, session: ses, extensions }
   }

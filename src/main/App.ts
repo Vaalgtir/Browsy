@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, dialog, nativeImage, session, type WebContents } from 'electron'
+import { BrowserWindow, dialog, nativeImage, session, webContents, type WebContents } from 'electron'
 import type { BrowserAction, DialogSpec, ImportOptions, ImportResult, ImportSource, ImportSourceId, OverlayAction, UiEvent } from '../shared/ipc'
+import { describeExtensionAccess } from '../shared/extensionPermissions'
 import { archiveTab, getSpace, type Id, type LinkDestination, type PersistedState, type TabLocation, type TabRecord, tabsToArchive } from '../shared/model'
 import { hasArcData, previewArcImport, readArcData } from './arcImport'
 import { Browser } from './Browser'
@@ -14,7 +15,7 @@ import { History } from './history'
 import { LittleWindow } from './LittleWindow'
 import { buildMenu } from './menu'
 import { installPermissionHandler, setPermissionPrompter } from './permissions'
-import { installCompatPreload, Profiles, type ProfileContext } from './profiles'
+import { installCompatPreload, Profiles, type ExtensionInstallRequest, type ProfileContext } from './profiles'
 import { resetAndRelaunch } from './reset'
 import { StateStore } from './store'
 import { Updater } from './updater'
@@ -77,7 +78,7 @@ export class App {
         for (const url of urls) await browser.newTab(url, { profileId })
         return browser.win
       },
-    }))
+    }), (request) => this.confirmExtensionInstall(request))
     // Demandes d'autorisation : pop-up intégré dans la fenêtre qui affiche la page.
     setPermissionPrompter((wc, prompt) => {
       for (const browser of this.windows) {
@@ -305,6 +306,21 @@ export class App {
           : { icon: 'check', title: 'Browsy est à jour', detail: `Version ${state.current}, la plus récente.\n${chromiumLine}`, buttons: ok, cancelIndex: 0 }
         : { icon: 'warning', title: 'Recherche de mises à jour impossible', detail: `${state.error ?? ''}\n${chromiumLine}`.trim(), buttons: ok, cancelIndex: 0 }
     await this.showDialog(spec)
+  }
+
+  /** Installation depuis le Web Store : annonce les accès de l'extension et attend l'accord, dans la fenêtre du Web Store. */
+  private async confirmExtensionInstall({ localizedName, manifest, frame }: ExtensionInstallRequest): Promise<boolean> {
+    const access = describeExtensionAccess(manifest)
+    const spec: DialogSpec = {
+      icon: 'warning',
+      title: `Ajouter « ${localizedName || manifest.name || 'cette extension'} » ?`,
+      detail: access.length ? `Cette extension pourra :\n${access.map((line) => `• ${line}`).join('\n')}` : "Cette extension ne demande aucun accès sensible.",
+      buttons: [{ label: 'Annuler' }, { label: "Ajouter l'extension", kind: 'primary' }],
+      cancelIndex: 0,
+    }
+    const source = webContents.fromFrame(frame)
+    const browser = source && this.windowFor(source)
+    return (await (browser ? browser.showDialog(spec) : this.showDialog(spec))) === 1
   }
 
   /**
