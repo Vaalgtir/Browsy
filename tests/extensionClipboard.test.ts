@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canWriteClipboard, extensionIdOf } from '../src/shared/extensionClipboard'
 
-const id = 'hdokiejnpimakedhajhdlcegeplioahd'
+const id = 'abcdefghijklmnopabcdefghijklmnop'
 
 describe('extensionIdOf', () => {
   it('lit l’identifiant d’une page d’extension', () => {
