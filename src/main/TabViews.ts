@@ -1,5 +1,6 @@
 import { Menu, MenuItem, WebContentsView, clipboard, type BrowserWindow } from 'electron'
 import { computeLayout, roundRect, splitPanes, type Layout, type LayoutInput } from '../shared/layout'
+import { isLinkClick, type PageClick } from '../shared/links'
 import type { Id, LiveTab } from '../shared/model'
 import type { ProfileContext } from './profiles'
 
@@ -11,6 +12,8 @@ export interface TabViewEvents {
   onLiveChange(): void
   /** La page veut ouvrir un nouvel onglet (target=_blank, clic molette…). */
   onOpenTab(fromId: Id, url: string, background: boolean): void
+  /** La page a ouvert un onglet qu'elle continue de piloter (window.open) : cette vue l'affiche déjà. */
+  onAdoptTab(fromId: Id, view: WebContentsView, profile: ProfileContext, url: string, background: boolean): void
   onFoundInPage(id: Id, matches: number, activeMatch: number): void
   onClosedByPage(id: Id): void
   /** Survol d'un lien dans la page (chaîne vide : plus de survol). */
@@ -31,7 +34,18 @@ interface Entry {
   owner: TabViews
   /** Dernier clic dans la page (coordonnées de la vue) : départ de l'animation d'un téléchargement. */
   pointer?: { x: number; y: number; at: number }
+  /** Lien actuellement survolé, et dernier clic : distinguent un lien cliqué d'une redirection de la page. */
+  hovered: string
+  click?: PageClick
+  /** Page qui n'a pas pu s'afficher (chargement échoué, processus arrêté) : rechargée au prochain affichage. */
+  broken?: string
+  crashedAt?: number
 }
+
+/** Une page qui plante de nouveau dans ce délai n'est plus relancée d'office (boucle). */
+const CRASH_LOOP_MS = 10_000
+/** Chargement interrompu par un autre (redirection, arrêt) : ce n'est pas un échec. */
+const ERR_ABORTED = -3
 
 /** Au-delà, le clic est trop ancien pour avoir lancé le téléchargement : l'animation part du centre de la page. */
 const POINTER_FRESH_MS = 5000
@@ -105,7 +119,7 @@ export class TabViews {
       webPreferences: { session: profile.session, sandbox: true, contextIsolation: true, nodeIntegration: false },
     })
     view.setBackgroundColor('#ffffff')
-    const entry: Entry = { view, profile, owner: this }
+    const entry: Entry = { view, profile, owner: this, hovered: '' }
     this.views.set(id, entry)
     profile.extensions?.addTab(view.webContents, this.win)
     this.wire(id, entry)
@@ -115,7 +129,7 @@ export class TabViews {
 
   /** Prend en charge une vue déjà chargée (Peek, mini-fenêtre) comme onglet de cette fenêtre. */
   adoptView(id: Id, view: WebContentsView, profile: ProfileContext): void {
-    const entry: Entry = { view, profile, owner: this }
+    const entry: Entry = { view, profile, owner: this, hovered: '' }
     view.setBackgroundColor('#ffffff')
     this.views.set(id, entry)
     profile.extensions?.addTab(view.webContents, this.win)
@@ -199,6 +213,7 @@ export class TabViews {
       if (!this.shownIds.includes(id)) this.win.contentView.addChildView(this.views.get(id)!.view, i)
     })
     this.shownIds = visible
+    for (const id of visible) this.recover(this.views.get(id)!)
     // L'onglet en plein écran n'est plus affiché : on sort du plein écran de la page.
     if (this.fullscreenId && !visible.includes(this.fullscreenId)) {
       const left = this.fullscreenId
@@ -215,6 +230,14 @@ export class TabViews {
       entry.view.webContents.focus()
     }
     this.layout()
+  }
+
+  /** Recharge une page restée blanche (chargement échoué ou processus arrêté). */
+  private recover(entry: Entry): void {
+    const url = entry.broken
+    if (!url || entry.view.webContents.isDestroyed()) return
+    entry.broken = undefined
+    entry.view.webContents.loadURL(url).catch(() => {})
   }
 
   destroy(id: Id): void {
@@ -302,6 +325,18 @@ export class TabViews {
       if (input.type !== 'mouseDown') return
       const { x, y } = input as Electron.MouseInputEvent
       entry.pointer = { x, y, at: Date.now() }
+      entry.click = { link: entry.hovered, at: Date.now() }
+    })
+    wc.on('did-fail-load', (_e, code, _description, url, isMainFrame) => {
+      if (isMainFrame && code !== ERR_ABORTED) entry.broken = url
+    })
+    wc.on('render-process-gone', (_e, { reason }) => {
+      if (reason === 'clean-exit') return
+      const looping = !!entry.crashedAt && Date.now() - entry.crashedAt < CRASH_LOOP_MS
+      entry.crashedAt = Date.now()
+      entry.broken = wc.getURL()
+      // Onglet en arrière-plan : la page revient quand on l'affiche.
+      if (owner().shownIds.includes(id) && !looping) setTimeout(() => owner().recover(entry), 0)
     })
     wc.on('did-start-loading', live)
     wc.on('did-stop-loading', live)
@@ -325,18 +360,23 @@ export class TabViews {
       if (details.isMainFrame && !details.isSameDocument) owner().consoleCounts.delete(id)
     })
     wc.on('will-navigate', (event) => {
-      if (event.isMainFrame && ev().shouldPeek(id, event.url)) {
+      // Seulement un lien cliqué : une redirection de la page (reconnexion au rechargement…) reste dans l'onglet.
+      if (event.isMainFrame && isLinkClick(entry.click, event.url) && ev().shouldPeek(id, event.url)) {
         event.preventDefault()
         ev().onPeek(id, event.url)
       }
     })
     wc.on('did-navigate', () => {
+      entry.broken = undefined
       navigated()
       ev().onVisit(id, wc.getURL(), wc.getTitle())
     })
     wc.on('did-navigate-in-page', (_e, _url, isMainFrame) => isMainFrame && navigated())
     wc.on('found-in-page', (_e, result) => ev().onFoundInPage(id, result.matches, result.activeMatchOrdinal))
-    wc.on('update-target-url', (_e, url) => ev().onHoverLink(id, url))
+    wc.on('update-target-url', (_e, url) => {
+      entry.hovered = url
+      ev().onHoverLink(id, url)
+    })
     wc.on('focus', () => ev().onFocusTab(id))
     wc.on('enter-html-full-screen', () => owner().setPageFullscreen(id, true))
     wc.on('leave-html-full-screen', () => owner().setPageFullscreen(id, false))
@@ -351,9 +391,29 @@ export class TabViews {
     // target=_blank et clic molette → onglet (ou Peek) ; vraies popups (OAuth…) → fenêtre.
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (disposition === 'new-window') return { action: 'allow' }
-      if (disposition === 'foreground-tab' && ev().shouldPeek(id, url)) ev().onPeek(id, url)
-      else ev().onOpenTab(id, url, disposition === 'background-tab')
-      return { action: 'deny' }
+      if (disposition === 'foreground-tab' && ev().shouldPeek(id, url)) {
+        ev().onPeek(id, url)
+        return { action: 'deny' }
+      }
+      const background = disposition === 'background-tab'
+      return {
+        action: 'allow',
+        outlivesOpener: true,
+        // On garde la page créée par Chromium : le site peut l'ouvrir vide puis y charger l'adresse
+        // (portail Azure…), ce qui laisserait un onglet blanc si on en créait une autre.
+        createWindow: (options) => {
+          const { webContents: opened } = options as { webContents?: Electron.WebContents }
+          const view = new WebContentsView(
+            opened
+              ? { webContents: opened }
+              : { webPreferences: { session: entry.profile.session, sandbox: true, contextIsolation: true, nodeIntegration: false } },
+          )
+          ev().onAdoptTab(id, view, entry.profile, url, background)
+          // ⌘clic et clic molette : Chromium n'a pas créé de page, on charge l'adresse nous-mêmes.
+          if (!opened) view.webContents.loadURL(url).catch(() => {})
+          return view.webContents
+        },
+      }
     })
 
     wc.on('context-menu', (_e, params) => owner().pageContextMenu(id, view, params))

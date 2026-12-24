@@ -3319,16 +3319,30 @@ html[data-view='settings'] {
 /* ── Mini-fenêtre (Little Arc) ────────────────────────────────────────── */
 
 html[data-view='little'] {
-  background: var(--surface);
-  color: var(--text);
+  background: var(--space-bg, var(--surface));
+  color: var(--sb-text);
 }
 
+html[data-view='little']::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: var(--noise);
+  background-size: 220px;
+  opacity: var(--grain, 0.2);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+/* Trois colonnes : l'adresse reste centrée dans la fenêtre, quelle que soit la largeur des boutons. */
 .little-bar {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 360px) minmax(max-content, 1fr);
   align-items: center;
-  gap: 2px;
-  height: 40px;
-  padding: 0 8px 0 0;
+  gap: 12px;
+  height: 48px;
+  padding: 0 8px 0 84px;
   -webkit-app-region: drag;
 }
 
@@ -3336,55 +3350,108 @@ html[data-view='little'] {
   -webkit-app-region: no-drag;
 }
 
-html[data-view='little'] .icon-button {
-  color: var(--text-muted);
+.little-nav {
+  display: flex;
+  gap: 2px;
 }
 
-.little-traffic {
-  width: 76px;
-  flex-shrink: 0;
-}
-
-.little-title {
-  flex: 1;
-  min-width: 0;
+.little-url {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px;
+  justify-content: center;
+  gap: 7px;
+  height: 30px;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--sb-field);
+  font-size: 13.5px;
+  transition:
+    background-color 120ms ease,
+    transform 120ms var(--ease-out);
 }
 
-.little-name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-weight: 600;
+.little-url:active {
+  transform: scale(0.98);
 }
 
 .little-host {
-  flex-shrink: 0;
-  color: var(--text-muted);
-  font-size: 13px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .little-open {
+  justify-self: end;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  margin-left: 6px;
-  padding: 0 12px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: white;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: transform 120ms var(--ease-out);
+  height: 30px;
+  border-radius: 9px;
+  background: var(--sb-active);
+  box-shadow: var(--sb-active-shadow);
+  font-size: 13.5px;
+  font-weight: 550;
+  overflow: hidden;
 }
 
-.little-open:active {
-  transform: scale(0.96);
+.little-open button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+
+.little-open button:active {
+  background: var(--sb-press);
+}
+
+.little-open .little-space {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.little-open kbd {
+  color: var(--sb-muted);
+  font-size: 12.5px;
+}
+
+.little-open .little-choose {
+  padding: 0 9px;
+  border-left: 0.5px solid var(--sb-divider);
+}
+
+.little-choose .chevron {
+  margin: 0;
+  transform: rotate(90deg);
+}
+
+@media (hover: hover) {
+  .little-url:hover {
+    background: var(--sb-field-hover);
+  }
+
+  .little-open button:hover {
+    background: var(--sb-hover);
+  }
+}
+
+@media (max-width: 640px) {
+  .little-open kbd {
+    display: none;
+  }
+}
+
+/* Sous la page web : fond de chargement et ombre (mêmes bornes que LittleWindow.layout). */
+.little-page {
+  position: fixed;
+  inset: 48px 8px 8px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 2px 10px rgba(0, 0, 0, 0.1);
 }
 
 /* ── Mise à jour : pop-up en bas à gauche de la page ─────────────────── */

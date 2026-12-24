@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { app, ipcMain, session, type WebContents } from 'electron'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
 import type { BrowserAction, ImportOptions, ImportSourceId, LittleAction, OverlayAction } from '../shared/ipc'
@@ -37,13 +38,23 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else applyPendingReset()
 
 let browsy: App | null = null
-/** Liens reçus avant que l'application soit prête (lancement via un lien). */
+/** Liens et fichiers reçus avant que l'application soit prête (lancement via un lien). */
 const pendingUrls: string[] = []
+
+function openExternal(url: string): void {
+  if (browsy) void browsy.openExternalUrl(url)
+  else pendingUrls.push(url)
+}
 
 app.on('open-url', (event, url) => {
   event.preventDefault()
-  if (browsy) void browsy.openExternalUrl(url)
-  else pendingUrls.push(url)
+  openExternal(url)
+})
+
+// Fichier ouvert depuis le Finder (double-clic, « Ouvrir avec », dépôt sur l'icône du Dock).
+app.on('open-file', (event, path) => {
+  event.preventDefault()
+  openExternal(pathToFileURL(path).href)
 })
 
 // ⌃Tab parcourt les onglets tant que ⌃ reste enfoncé : son relâchement, où qu'il ait lieu
@@ -73,6 +84,7 @@ function registerIpc(): void {
     return windowOf(e.sender)?.uiState() ?? null
   })
   ipcMain.handle('ui:get-overlay', (e) => windowOf(e.sender)?.overlayState() ?? { kind: 'hidden' })
+  ipcMain.handle('ui:get-little', (e) => [...(browsy?.littles ?? [])].find((l) => l.owns(e.sender))?.state() ?? null)
   ipcMain.handle('ui:suggest', (e, query: string) => windowOf(e.sender)?.suggest(query) ?? [])
   ipcMain.handle('ui:history', (e, query: string) => (windowOf(e.sender) ?? browsy?.mainWindow())?.searchHistory(query) ?? [])
   ipcMain.handle('ui:commands', () => browsy?.commands() ?? [])

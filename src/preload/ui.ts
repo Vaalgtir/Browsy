@@ -24,6 +24,7 @@ const api: UiApi = {
   onFly: (listener) => subscribe<DownloadFlight>('ui:fly', listener),
   searchHistory: (query) => ipcRenderer.invoke('ui:history', query),
   commands: () => ipcRenderer.invoke('ui:commands'),
+  getLittle: () => ipcRenderer.invoke('ui:get-little'),
   onLittle: (listener) => subscribe<LittleState>('ui:little', listener),
   importSources: () => ipcRenderer.invoke('ui:import-sources'),
   importPreview: (source) => ipcRenderer.invoke('ui:import-preview', source),

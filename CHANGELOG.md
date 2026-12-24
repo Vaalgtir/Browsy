@@ -6,11 +6,25 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Ajouts
+
+- Mini-fenêtre : une flèche à côté d'« Ouvrir dans… » permet de choisir le Space où ouvrir la page.
+
+### Modifications
+
+- Mini-fenêtre redessinée : couleurs du Space proposé, adresse centrée (un clic copie le lien) et page posée sur une carte arrondie.
+
 ### Corrections
 
 - Les extensions peuvent copier dans le presse-papier : leurs boutons « Copier » fonctionnent, sans redemander l'autorisation à chaque lancement.
 - La page retrouve le clavier quand on revient sur Browsy depuis une autre application ou qu'un popup d'extension se ferme. Avant, la barre latérale le gardait : la page se croyait inactive, ce qui pouvait bloquer la copie et certaines extensions.
 - ⌘W ferme la barre de commande quand elle est ouverte (ou l'aperçu, le menu ou la boîte de dialogue affichés) et ramène à l'onglet en cours. Avant, il fermait l'onglet caché derrière.
+- Onglets épinglés et favoris (portail Azure notamment) : quand le site redirige de lui-même vers sa page de connexion, au rechargement par exemple, la redirection reste dans l'onglet. Elle s'ouvrait par-dessus la page et laissait l'onglet blanc.
+- Les onglets qu'un site ouvre vides avant d'y charger une page ne restent plus blancs.
+- Une page dont le chargement a échoué ou qui a planté est rechargée quand on revient sur son onglet, au lieu de rester blanche.
+- Mini-fenêtre : la page s'ouvre dans le Space proposé, et non plus dans le premier Space du même profil.
+- Double-cliquer sur un fichier HTML ou PDF dans le Finder l'ouvre dans une mini-fenêtre. Browsy se lançait sans rien afficher.
+- ⌘W ferme la mini-fenêtre, les réglages ou une popup quand ils sont au premier plan, au lieu d'un onglet de la fenêtre principale.
 
 ## [0.2.0] — 2026-12-22
 

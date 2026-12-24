@@ -309,12 +309,85 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       await shot(priv.win.webContents, name)
       priv.win.close()
     } else if (name === 'little') {
-      const little = app.openLittle('https://example.com/')
-      await delay(3500)
-      await shot(little.win.webContents, name)
-      await little.expand()
+      // Ouverture dans un Space du même profil, puis d'un autre profil ; ⌘W (menu) ferme la mini-fenêtre seule.
+      const { createSpace, tabIdsIn } = await import('../shared/model')
+      const url = process.env.BROWSY_START_URL ?? 'https://example.com/'
+      const same = createSpace(app.state, 'Même profil')
+      app.state.profiles.push({ id: 'scenario', name: 'Autre' })
+      const other = createSpace(app.state, 'Autre profil', 'scenario')
+      for (const [label, space] of [['même profil', same], ['autre profil', other]] as const) {
+        const little = app.openLittle(url)
+        await delay(2500)
+        await shot(little.win.webContents, space === same ? name : 'little-autre')
+        const [first, before] = [tabIdsIn(app.state.spaces[0].today).length, tabIdsIn(space.today).length]
+        await little.expand(space.id)
+        await delay(1500)
+        const ok = tabIdsIn(space.today).length === before + 1 && tabIdsIn(app.state.spaces[0].today).length === first && little.win.isDestroyed()
+        console.log(`[scenario] little ${label} : ${ok ? 'OK' : 'ÉCHEC'} (${browser.space.name}, ${browser.activeWebContents()?.getURL()})`)
+      }
+      const little = app.openLittle(url)
+      await delay(2500)
+      const { Menu } = await import('electron')
+      const tabs = Object.keys(app.state.tabs).length
+      const focused = little.win.isFocused()
+      Menu.getApplicationMenu()?.items.flatMap((i) => i.submenu?.items ?? []).find((i) => i.accelerator === 'CmdOrCtrl+W')?.click()
+      await delay(500)
+      console.log(`[scenario] little ⌘W : ${little.win.isDestroyed() && Object.keys(app.state.tabs).length === tabs ? 'OK' : 'ÉCHEC'} (focus ${focused})`)
+    } else if (name === 'open-file') {
+      // Fichier ouvert depuis le Finder, au nom à échapper : mini-fenêtre, ressources relatives comprises, puis onglet.
+      const { app: electronApp } = await import('electron')
+      const path = `${prefix}-été #1.html`
+      writeFileSync(`${prefix}-local.js`, "document.title = 'script chargé'")
+      writeFileSync(path, `<meta charset="utf-8"><h1>Fichier local</h1><script src="${prefix.split('/').pop()}-local.js"></script>`)
+      electronApp.emit('open-file', { preventDefault() {} }, path)
+      await delay(2500)
+      const little = [...app.littles].pop()
+      if (little) await shot(little.win.webContents, name)
+      const title = little?.state()?.title
+      const bar = await little?.win.webContents.executeJavaScript("document.querySelector('.little-host').textContent + (document.querySelector('.little-open') ? '' : ' (sans bouton)')")
+      await little?.expand()
+      await delay(1000)
+      const tabUrl = browser.activeWebContents()?.getURL() ?? ''
+      console.log(`[scenario] open-file : ${title === 'script chargé' && bar === path.split('/').pop() && tabUrl.startsWith('file:') ? 'OK' : 'ÉCHEC'} (${title}, barre « ${bar} », ${tabUrl})`)
+    } else if (name === 'pinned-redirect') {
+      // Onglet épinglé dont la page redirige d'elle-même vers un autre site (session expirée) : ni Peek, ni page blanche.
+      const { createServer } = await import('node:http')
+      const server = createServer((req, res) => {
+        res.setHeader('content-type', 'text/html')
+        const port = (server.address() as { port: number }).port
+        if (req.url === '/expired') res.end(`<script>setTimeout(() => location.assign('http://localhost:${port}/login'), 200)</script>`)
+        else if (req.url === '/link') res.end(`<a href="http://localhost:${port}/page" style="position:fixed;inset:0">lien</a>`)
+        else res.end(`<title>${req.url}</title>${req.url}`)
+      })
+      await new Promise<void>((done) => server.listen(0, () => done()))
+      const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+      const id = await browser.newTab(`${base}/home`)
+      await delay(1000)
+      browser.togglePinActive()
+      const wc = browser.viewOf(id)!.webContents
+      const check = (label: string, ok: boolean) => console.log(`[scenario] ${label} : ${ok ? 'OK' : 'ÉCHEC'} (${wc.getURL()}, overlay ${browser.overlayState().kind})`)
+      await wc.loadURL(`${base}/expired`)
       await delay(1500)
-      await shot(browser.win.webContents, 'little-expanded')
+      check('redirection sans clic', wc.getURL().endsWith('/login') && browser.overlayState().kind !== 'peek')
+      await wc.loadURL(`${base}/link`)
+      wc.sendInputEvent({ type: 'mouseMove', x: 100, y: 100 })
+      await delay(400)
+      wc.sendInputEvent({ type: 'mouseDown', x: 100, y: 100, button: 'left', clickCount: 1 })
+      wc.sendInputEvent({ type: 'mouseUp', x: 100, y: 100, button: 'left', clickCount: 1 })
+      await delay(1500)
+      check('lien cliqué dans Peek', wc.getURL().endsWith('/link') && browser.overlayState().kind === 'peek')
+      await browser.dispatch({ type: 'peek.close' })
+      await wc.executeJavaScript(`{ const w = window.open('about:blank'); setTimeout(() => { w.location.href = '${base}/opened' }, 300) }`, true)
+      await delay(1500)
+      const opened = browser.activeWebContents()
+      console.log(`[scenario] window.open vide puis rempli : ${opened !== wc && opened?.getURL().endsWith('/opened') ? 'OK' : 'ÉCHEC'} (${opened?.getURL()})`)
+      // Processus de la page arrêté en arrière-plan : elle revient quand on affiche l'onglet.
+      wc.forcefullyCrashRenderer()
+      await delay(500)
+      await browser.selectTab(id)
+      await delay(1500)
+      check('page plantée relancée', !wc.isCrashed() && (await wc.executeJavaScript('document.body.innerText.length')) > 0)
+      server.close()
     } else if (name === 'peek') {
       const id = browser.activeTabId
       if (id) await browser.openPeek('https://example.com/', id)
