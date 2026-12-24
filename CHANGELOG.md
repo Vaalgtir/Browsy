@@ -6,6 +6,8 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+## [0.2.1] — 2026-12-24
+
 ### Ajouts
 
 - Mini-fenêtre : une flèche à côté d'« Ouvrir dans… » permet de choisir le Space où ouvrir la page.
