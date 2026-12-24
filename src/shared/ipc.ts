@@ -301,10 +301,13 @@ export interface LittleState {
   loading: boolean
   canGoBack: boolean
   canGoForward: boolean
-  spaceName: string
+  /** Space proposé pour ouvrir la page : il donne aussi ses couleurs à la fenêtre. */
+  space: { name: string; icon: string; theme: SpaceTheme }
+  /** Plusieurs Spaces : on peut en choisir un autre. */
+  canChooseSpace: boolean
 }
 
-export type LittleAction = { type: 'little.expand' } | { type: 'little.back' } | { type: 'little.forward' } | { type: 'little.reload' } | { type: 'little.copy' }
+export type LittleAction = { type: 'little.expand' } | { type: 'little.back' } | { type: 'little.forward' } | { type: 'little.reload' } | { type: 'little.copy' } | { type: 'little.spaces'; x: number; y: number }
 
 // ── Import depuis un autre navigateur ──────────────────────────────────────
 
@@ -348,6 +351,7 @@ export interface UiApi {
   onFly(listener: (flight: DownloadFlight) => void): () => void
   searchHistory(query: string): Promise<HistoryItem[]>
   commands(): Promise<CommandInfo[]>
+  getLittle(): Promise<LittleState | null>
   onLittle(listener: (state: LittleState) => void): () => void
   importSources(): Promise<ImportSource[]>
   /** Ce que contient le navigateur source, sans rien importer. */

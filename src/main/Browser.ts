@@ -6,6 +6,7 @@ import type { BrowserAction, DialogSpec, ExtensionInfo, ImportOptions, ImportRes
 import { normalizeForMatch, pickCompletion } from '../shared/autocomplete'
 import { updatePopupKind } from '../shared/chromium'
 import { CARD_INSET, peekBounds, type Rect } from '../shared/layout'
+import { isSignInUrl, startUrlOf } from '../shared/links'
 import {
   DEFAULT_PROFILE_ID,
   SPACE_PALETTE,
@@ -26,6 +27,7 @@ import {
   newId,
   profileOfTab,
   removeTab,
+  spaceForProfile,
   splitMembers,
   tabIdsIn,
   tabTitle,
@@ -203,7 +205,9 @@ export class Browser {
       onRecordChange: (id, patch) => this.updateRecord(id, patch),
       onVisit: (_id, url, title) => !this.isPrivate && app.history.recordVisit(url, title),
       onLiveChange: () => this.onLiveChange(),
-      onOpenTab: (fromId, url, background) => void this.newTab(url, { background, profileId: profileOfTab(this.state, fromId) }),
+      onOpenTab: (fromId, url, background) => void this.newTab(url, { background, profileId: profileOfTab(this.state, fromId), spaceId: locateTab(this.state, fromId)?.spaceId }),
+      onAdoptTab: (fromId, view, profile, url, background) =>
+        void this.adoptPage(view, profile, { url, background, spaceId: locateTab(this.state, fromId)?.spaceId }),
       onFoundInPage: (id, matches, activeMatch) => {
         if (this.overlay.current.kind === 'find' && this.overlay.current.tabId === id) this.overlay.set({ kind: 'find', tabId: id, matches, activeMatch })
       },
@@ -645,11 +649,9 @@ export class Browser {
 
   // ── Onglets ─────────────────────────────────────────────────────────────
 
-  async newTab(url?: string, options: { background?: boolean; profileId?: Id } = {}): Promise<Id> {
-    let space = this.space
-    if (options.profileId && options.profileId !== space.profileId) {
-      space = this.state.spaces.find((s) => s.profileId === options.profileId) ?? space
-    }
+  async newTab(url?: string, options: { background?: boolean; profileId?: Id; spaceId?: Id } = {}): Promise<Id> {
+    const profileId = options.profileId ?? getSpace(this.state, options.spaceId ?? '')?.profileId ?? this.space.profileId
+    const space = spaceForProfile(this.state, profileId, [options.spaceId, this.spaceId]) ?? this.space
     const now = Date.now()
     const record: TabRecord = { id: newId(), url: this.resolve(url ?? ''), title: '', createdAt: now, lastActiveAt: now }
     addTab(this.state, record, space.id)
@@ -686,7 +688,7 @@ export class Browser {
       const member = this.state.tabs[memberId]
       if (!member) continue
       this.claim(memberId)
-      this.views.ensure(memberId, member.url, profile)
+      this.views.ensure(memberId, startUrlOf(member), profile)
     }
     if (this.overlay.current.kind === 'find') this.closeOverlay()
     this.showTabs(tabs, split?.sizes, id)
@@ -912,7 +914,7 @@ export class Browser {
   private shouldPeek(id: Id, url: string): boolean {
     const tab = this.state.tabs[id]
     const section = locateTab(this.state, id)?.section
-    if (!tab?.pinnedUrl || section === 'today' || !/^https?:/.test(url)) return false
+    if (!tab?.pinnedUrl || section === 'today' || !/^https?:/.test(url) || isSignInUrl(url)) return false
     const from = hostOf(this.views.get(id)?.webContents.getURL() || tab.url)
     return !!from && hostOf(url) !== from && !hostOf(url).endsWith(`.${from}`) && !from.endsWith(`.${hostOf(url)}`)
   }
@@ -995,16 +997,20 @@ export class Browser {
     await this.adoptPage(peek.view, peek.profile)
   }
 
-  /** Prend une page déjà chargée (Peek, mini-fenêtre) comme nouvel onglet du jour. */
-  async adoptPage(view: WebContentsView, profile: ProfileContext): Promise<void> {
+  /**
+   * Prend une page déjà chargée (Peek, mini-fenêtre, window.open) comme nouvel onglet du jour, dans le Space demandé
+   * (sinon celui affiché), s'il utilise le profil de la page.
+   */
+  async adoptPage(view: WebContentsView, profile: ProfileContext, options: { spaceId?: Id; url?: string; background?: boolean } = {}): Promise<void> {
     const now = Date.now()
     const wc = view.webContents
-    const record: TabRecord = { id: newId(), url: wc.getURL(), title: wc.getTitle(), createdAt: now, lastActiveAt: now }
-    const space = this.state.spaces.find((s) => s.profileId === profile.id) ?? this.space
+    const record: TabRecord = { id: newId(), url: wc.getURL() || options.url || '', title: wc.getTitle(), createdAt: now, lastActiveAt: now }
+    const space = spaceForProfile(this.state, profile.id, [options.spaceId, this.spaceId]) ?? this.space
     addTab(this.state, record, space.id)
     view.setBorderRadius(0)
     this.views.adoptView(record.id, view, profile)
-    await this.selectTab(record.id)
+    if (options.background) this.changed()
+    else await this.selectTab(record.id)
   }
 
   // ── Import Arc ──────────────────────────────────────────────────────────
@@ -1631,6 +1637,7 @@ export class Browser {
       case 'little.forward':
       case 'little.reload':
       case 'little.copy':
+      case 'little.spaces':
         break
     }
   }

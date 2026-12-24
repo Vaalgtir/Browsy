@@ -1,26 +1,28 @@
 import { join } from 'node:path'
-import { BrowserWindow, WebContentsView, clipboard, type WebContents } from 'electron'
+import { BrowserWindow, Menu, WebContentsView, clipboard, type WebContents } from 'electron'
 import type { LittleAction, LittleState } from '../shared/ipc'
-import type { Id } from '../shared/model'
+import { getSpace, type Id } from '../shared/model'
 import type { App } from './App'
 import { loadUi } from './floating'
 import type { ProfileContext } from './profiles'
 
-const BAR_HEIGHT = 40
-const INSET = 6
+/** À garder en phase avec `.little-bar` et `.little-page` (styles.css). */
+const BAR_HEIGHT = 48
+const INSET = 8
 
 /**
  * Mini-fenêtre (Little Arc) : pour les liens venus d'autres applications.
- * ⌘O (ou le bouton) la bascule en onglet dans la fenêtre principale, sans recharger la page.
+ * ⌘O (ou le bouton) la bascule en onglet, sans recharger la page, dans le Space affiché ou celui qu'on choisit.
  */
 export class LittleWindow {
   readonly win: BrowserWindow
   private view: WebContentsView | null = null
   private profile: ProfileContext | null = null
+  private expanding = false
 
   constructor(
     private readonly app: App,
-    url: string,
+    private readonly url: string,
     profileId: Id,
   ) {
     this.win = new BrowserWindow({
@@ -29,7 +31,7 @@ export class LittleWindow {
       minWidth: 420,
       minHeight: 300,
       titleBarStyle: 'hidden',
-      trafficLightPosition: { x: 14, y: 13 },
+      trafficLightPosition: { x: 18, y: 17 },
       vibrancy: 'under-window',
       visualEffectState: 'active',
       backgroundColor: '#00000000',
@@ -38,7 +40,11 @@ export class LittleWindow {
     })
     loadUi(this.win.webContents, 'little')
     this.win.webContents.on('did-finish-load', () => this.broadcast())
-    this.win.once('ready-to-show', () => this.win.show())
+    this.win.once('ready-to-show', () => {
+      this.win.show()
+      // Le clavier à la page, pas au premier bouton de la barre.
+      this.view?.webContents.focus()
+    })
     this.win.on('resize', () => this.layout())
     this.win.webContents.on('before-input-event', (event, input) => this.shortcut(event, input))
     this.win.on('closed', () => {
@@ -70,14 +76,19 @@ export class LittleWindow {
       this.favicon = favicons[0]
       this.broadcast()
     })
-    wc.on('before-input-event', (event, input) => this.shortcut(event, input))
+    wc.on('before-input-event', (event, input) => {
+      // Une fois la page passée en onglet, ses raccourcis ne concernent plus la mini-fenêtre.
+      if (this.view === view) this.shortcut(event, input)
+    })
     wc.setWindowOpenHandler(({ url: target, disposition }) => {
       if (disposition === 'new-window') return { action: 'allow' }
-      void this.app.mainWindow().newTab(target)
+      void this.app.mainWindow().newTab(target, { profileId: profile.id })
       return { action: 'deny' }
     })
     this.layout()
-    wc.loadURL(url)
+    wc.loadURL(url).catch(() => {})
+    // La page reçoit le clavier : sans focus, les raccourcis iraient à la fenêtre principale.
+    wc.focus()
   }
 
   private favicon: string | undefined
@@ -98,6 +109,9 @@ export class LittleWindow {
     } else if (key === 'c' && input.shift) {
       event.preventDefault()
       this.copy()
+    } else if (key === 'r') {
+      event.preventDefault()
+      this.view?.webContents.reload()
     }
   }
 
@@ -110,14 +124,16 @@ export class LittleWindow {
   state(): LittleState | null {
     const wc = this.view?.webContents
     if (!wc || wc.isDestroyed()) return null
+    const { name, icon, theme } = this.app.mainWindow().space
     return {
-      url: wc.getURL(),
+      url: wc.getURL() || this.url,
       title: wc.getTitle(),
       favicon: this.favicon,
       loading: wc.isLoading(),
       canGoBack: wc.navigationHistory.canGoBack(),
       canGoForward: wc.navigationHistory.canGoForward(),
-      spaceName: this.app.mainWindow().space.name,
+      space: { name, icon, theme },
+      canChooseSpace: this.app.state.spaces.length > 1,
     }
   }
 
@@ -131,18 +147,40 @@ export class LittleWindow {
     if (url) clipboard.writeText(url)
   }
 
-  /** Bascule la page en onglet de la fenêtre principale. */
-  async expand(): Promise<void> {
+  /** Menu des Spaces, sous le bouton : la page s'ouvre dans celui qu'on choisit. */
+  private chooseSpace(x: number, y: number): void {
+    const suggested = this.app.mainWindow().spaceId
+    const menu = Menu.buildFromTemplate(
+      this.app.state.spaces.map((space) => ({
+        // Les icônes intégrées sont dessinées par l'UI : un menu natif n'affiche que les emojis.
+        label: space.icon && !space.icon.startsWith('icon:') ? `${space.icon}  ${space.name}` : space.name,
+        type: 'checkbox' as const,
+        checked: space.id === suggested,
+        click: () => void this.expand(space.id),
+      })),
+    )
+    menu.popup({ window: this.win, x: Math.round(x), y: Math.round(y) })
+  }
+
+  /** Bascule la page en onglet du Space choisi (par défaut, celui de la fenêtre principale). */
+  async expand(spaceId: Id = this.app.mainWindow().spaceId): Promise<void> {
     const view = this.view
     const profile = this.profile
-    if (!view || !profile) return
-    this.view = null
-    this.win.contentView.removeChildView(view)
-    const target = this.app.mainWindow()
-    await target.adoptPage(view, profile)
+    if (!view || !profile || this.expanding) return
+    this.expanding = true
+    const target = this.app.windowForSpace(spaceId)
+    const url = view.webContents.getURL() || this.url
+    if (getSpace(this.app.state, spaceId)?.profileId === profile.id) {
+      this.view = null
+      this.win.contentView.removeChildView(view)
+      await target.adoptPage(view, profile, { spaceId, url })
+    } else {
+      // Autre profil : une page ne change pas de session, on la recharge avec les connexions de ce profil.
+      await target.newTab(url, { spaceId })
+    }
     target.win.show()
     target.win.focus()
-    this.win.close()
+    if (!this.win.isDestroyed()) this.win.close()
   }
 
   async dispatch(action: LittleAction): Promise<void> {
@@ -162,6 +200,9 @@ export class LittleWindow {
         break
       case 'little.copy':
         this.copy()
+        break
+      case 'little.spaces':
+        this.chooseSpace(action.x, action.y)
         break
     }
   }

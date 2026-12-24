@@ -22,11 +22,12 @@ export function useOverlayState(): OverlayState {
   return overlay
 }
 
-/** Nom d'hôte lisible : « github.com » plutôt que l'URL complète. */
+/** Nom d'hôte lisible : « github.com » plutôt que l'URL complète ; nom du fichier pour un fichier local. */
 export function displayHost(url: string): string {
   try {
-    const { hostname, protocol } = new URL(url)
+    const { hostname, protocol, pathname } = new URL(url)
     if (protocol === 'http:' || protocol === 'https:') return hostname.replace(/^www\./, '')
+    if (protocol === 'file:') return decodeURIComponent(pathname.split('/').pop() ?? '') || url
     return url
   } catch {
     return url

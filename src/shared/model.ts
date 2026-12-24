@@ -329,6 +329,15 @@ export function locateTab(state: PersistedState, tabId: Id): (TabLocation & { pr
   return undefined
 }
 
+/** Space où ranger un onglet de ce profil : le premier des Spaces préférés qui utilise ce profil, sinon n'importe lequel. */
+export function spaceForProfile(state: PersistedState, profileId: Id, preferred: (Id | undefined)[]): Space | undefined {
+  for (const id of preferred) {
+    const space = id ? getSpace(state, id) : undefined
+    if (space?.profileId === profileId) return space
+  }
+  return state.spaces.find((s) => s.profileId === profileId)
+}
+
 export function profileOfTab(state: PersistedState, tabId: Id): Id {
   return locateTab(state, tabId)?.profileId ?? activeSpace(state).profileId
 }

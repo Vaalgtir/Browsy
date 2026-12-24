@@ -147,6 +147,13 @@ export class App {
     return [...this.windows].find((b) => !b.isPrivate) ?? this.newWindow()
   }
 
+  /** Fenêtre qui affiche ce Space, sinon la dernière fenêtre normale. */
+  windowForSpace(spaceId: Id): Browser {
+    const main = this.mainWindow()
+    if (main.spaceId === spaceId) return main
+    return [...this.windows].find((b) => !b.isPrivate && b.spaceId === spaceId) ?? main
+  }
+
   private windowForProfile(profileId: Id): Browser {
     const focused = this.focused()
     if (focused && !focused.isPrivate && focused.space.profileId === profileId) return focused
@@ -181,6 +188,11 @@ export class App {
 
   /** Lien venu d'une autre application : Air Traffic Control décide où l'ouvrir. */
   async openExternalUrl(url: string): Promise<void> {
+    // Fichier du Mac : toujours en mini-fenêtre, les règles de routage visent des sites.
+    if (url.startsWith('file:')) {
+      this.openLittle(url)
+      return
+    }
     const destination = this.routeFor(url)
     if (destination.kind === 'littleArc') {
       this.openLittle(url)
@@ -188,7 +200,7 @@ export class App {
     }
     let browser = this.mainWindow()
     if (destination.kind === 'space' && getSpace(this.state, destination.spaceId)) {
-      browser = [...this.windows].find((b) => !b.isPrivate && b.spaceId === destination.spaceId) ?? browser
+      browser = this.windowForSpace(destination.spaceId)
       if (browser.spaceId !== destination.spaceId) await browser.selectSpace(destination.spaceId)
     }
     browser.win.show()
@@ -275,6 +287,7 @@ export class App {
     buildMenu(() => this.focused(), this.state.settings.shortcuts, {
       openSettings: () => this.openSettings(),
       checkUpdates: () => void this.checkUpdatesFromMenu(),
+      isBrowserWindow: (win) => [...this.windows].some((b) => b.win === win),
     })
   }
 
