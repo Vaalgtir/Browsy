@@ -6,6 +6,10 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Corrections
+
+- Barre latérale : quand il y a trop de Spaces pour la largeur, leurs icônes en bas défilent à la molette ou au trackpad, et celle du Space actif reste visible. Avant, celles qui dépassaient étaient inaccessibles.
+
 ## [0.2.1] — 2026-12-24
 
 ### Ajouts
