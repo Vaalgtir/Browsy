@@ -871,6 +871,12 @@ function BottomBar({ state, libraryOpen, onLibrary }: { state: UiState; libraryO
   const activeSpaceId = state.spaceId
   const downloading = state.downloads.some((d) => d.state === 'progressing')
   const landed = useDownloadLanding(state.downloads[0]?.id)
+  const activeRef = useRef<HTMLButtonElement>(null)
+  // Space changé au clavier ou par glissement : son icône peut être hors de la zone visible.
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    activeRef.current?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  }, [activeSpaceId])
   return (
     <nav className="bottom-bar">
       <button
@@ -883,6 +889,7 @@ function BottomBar({ state, libraryOpen, onLibrary }: { state: UiState; libraryO
         {spaces.map((space) => (
           <button
             key={space.id}
+            ref={space.id === activeSpaceId ? activeRef : undefined}
             className={space.id === activeSpaceId ? 'space-button active' : 'space-button'}
             title={space.name}
             aria-label={space.name}

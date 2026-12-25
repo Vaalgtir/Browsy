@@ -71,8 +71,16 @@ export function useSpaceSwipe(
 
     const onWheel = (e: WheelEvent) => {
       // La sidebar peut ne pas encore exister au montage : on écoute la fenêtre et on filtre.
-      if (!latest.current.enabled || e.ctrlKey || !sidebarRef.current?.contains(e.target as Node)) return
+      if (e.ctrlKey || !sidebarRef.current?.contains(e.target as Node)) return
       const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerWidth : 1
+      // Les icônes des Spaces débordent : la molette, dans les deux axes, les fait défiler.
+      const switcher = (e.target as Element).closest('.space-switcher')
+      if (switcher && switcher.scrollWidth > switcher.clientWidth) {
+        e.preventDefault()
+        switcher.scrollLeft += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * scale
+        return
+      }
+      if (!latest.current.enabled) return
       const result = tracker.wheel(e.deltaX * scale, e.deltaY * scale, e.timeStamp, context())
       if (result.consume) e.preventDefault()
       apply(result.action)

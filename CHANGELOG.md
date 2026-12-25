@@ -6,6 +6,16 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+## [0.2.2] — 2026-12-25
+
+### Ajouts
+
+- Favoris et onglets épinglés : le clic droit propose « Remplacer l'URL par la page actuelle » quand l'onglet a quitté son adresse d'origine. La page affichée devient la nouvelle adresse.
+
+### Corrections
+
+- Barre latérale : quand il y a trop de Spaces pour la largeur, leurs icônes en bas défilent à la molette ou au trackpad, et celle du Space actif reste visible. Avant, celles qui dépassaient étaient inaccessibles.
+
 ## [0.2.1] — 2026-12-24
 
 ### Ajouts

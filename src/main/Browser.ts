@@ -1667,6 +1667,19 @@ export class Browser {
           : { label: 'Épingler dans ce Space', click: move({ section: 'pinned', spaceId: this.spaceId }) },
       ...(location.section !== 'today' ? [{ label: 'Renommer…', click: () => this.sendEvent({ type: 'rename-tab', id }) }] : []),
       ...(tab.pinnedUrl && tab.pinnedUrl !== tab.url ? [{ label: "Revenir à l'URL d'origine", click: () => void this.dispatch({ type: 'tab.resetToPinned', id }) }] : []),
+      // Une page de connexion est à usage unique : elle ne peut pas servir d'adresse d'origine.
+      ...(tab.pinnedUrl && tab.pinnedUrl !== tab.url && !isSignInUrl(tab.url)
+        ? [
+            {
+              label: "Remplacer l'URL par la page actuelle",
+              click: () => {
+                tab.pinnedUrl = tab.url
+                this.changed()
+                this.showToast('URL remplacée', tab.url)
+              },
+            },
+          ]
+        : []),
       { type: 'separator' },
       ...(location.splitId
         ? [{ label: 'Quitter le Split View', click: () => void this.dispatch({ type: 'split.dissolve', id: location.splitId! }) }]
