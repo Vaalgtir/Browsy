@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "env -u ELECTRON_RUN_AS_NODE electron-vite dev",
     "build": "electron-vite build",
-    "build:native": "node-gyp rebuild --directory native/window-restoration",
+    "build:native": "node-gyp rebuild --directory native/window-restoration && node-gyp rebuild --directory native/location",
     "start": "env -u ELECTRON_RUN_AS_NODE electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "postinstall": "patch-package && install-electron && npm run build:native",
@@ -62,6 +62,10 @@
       {
         "from": "native/window-restoration/build/Release/window_restoration.node",
         "to": "window_restoration.node"
+      },
+      {
+        "from": "native/location/build/Release/location.node",
+        "to": "location.node"
       }
     ],
     "electronFuses": {
@@ -87,6 +91,7 @@
         "NSCameraUsageDescription": "Les sites que vous visitez peuvent demander à utiliser votre caméra.",
         "NSMicrophoneUsageDescription": "Les sites que vous visitez peuvent demander à utiliser votre micro.",
         "NSLocationUsageDescription": "Les sites que vous visitez peuvent demander votre position.",
+        "NSLocationWhenInUseUsageDescription": "Les sites que vous visitez peuvent demander votre position.",
         "NSBluetoothAlwaysUsageDescription": "Les sites que vous visitez peuvent demander à utiliser le Bluetooth.",
         "LSApplicationCategoryType": "public.app-category.productivity"
       }

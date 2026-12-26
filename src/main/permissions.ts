@@ -2,7 +2,16 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, app, dialog, systemPreferences, type Session, type WebContents } from 'electron'
 import type { PermissionIcon } from '../shared/ipc'
-import { checkPermission, isUnscopedExternal, permissionKey, schemeOf, type Decision } from './permissionCheck'
+import { loadNativeModule } from './nativeModule'
+import {
+  checkPermission,
+  ensureSystemLocation,
+  isUnscopedExternal,
+  permissionKey,
+  schemeOf,
+  type Decision,
+  type NativeLocation,
+} from './permissionCheck'
 
 /**
  * Electron accorde par défaut toutes les permissions aux sites. On fait comme Chrome :
@@ -181,6 +190,14 @@ async function ensureSystemAccess(mediaTypes: string[] | undefined): Promise<boo
   return true
 }
 
+/** Chargé à la première demande de position. */
+let nativeLocation: NativeLocation | null | undefined
+
+function systemLocation(): NativeLocation | null {
+  if (nativeLocation === undefined) nativeLocation = loadNativeModule<NativeLocation>('location', 'location.node')
+  return nativeLocation
+}
+
 export function installPermissionHandler(ses: Session): void {
   ses.setPermissionRequestHandler(async (wc, permission, callback, details) => {
     if (ALWAYS_ALLOWED.has(permission)) return callback(true)
@@ -208,6 +225,7 @@ export function installPermissionHandler(ses: Session): void {
       if (answer.rememberIt && !isUnscopedExternal(key)) remember(key, decision)
     }
     if (decision === 'allow' && permission === 'media') return callback(await ensureSystemAccess(mediaTypes))
+    if (decision === 'allow' && permission === 'geolocation') return callback(ensureSystemLocation(systemLocation()))
     callback(decision === 'allow')
   })
 

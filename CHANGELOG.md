@@ -6,6 +6,10 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Corrections
+
+- Position : les sites autorisés à connaître la position la reçoivent enfin. Browsy n'en demandait jamais l'accord à macOS, et ces sites attendaient sans réponse (jusqu'à 30 secondes de chargement sur certains). macOS affiche sa demande la première fois ; en cas de refus, le site en est informé tout de suite.
+
 ## [0.2.2] — 2026-12-25
 
 ### Ajouts
