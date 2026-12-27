@@ -9,6 +9,7 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 ### Corrections
 
 - Position : les sites autorisés à connaître la position la reçoivent enfin. Browsy n'en demandait jamais l'accord à macOS, et ces sites attendaient sans réponse (jusqu'à 30 secondes de chargement sur certains). macOS affiche sa demande la première fois ; en cas de refus, le site en est informé tout de suite.
+- Vidéos en plein écran : le clavier reste sur le lecteur à l'entrée et à la sortie du plein écran. Avant, la page perdait le focus et les raccourcis du lecteur (Espace, flèches) pouvaient ne plus répondre.
 
 ## [0.2.2] — 2026-12-25
 

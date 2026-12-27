@@ -287,10 +287,15 @@ export class TabViews {
     const entry = this.views.get(id)
     const index = this.shownIds.indexOf(id)
     if (entry && index >= 0) {
+      const { webContents } = entry.view
+      const hadFocus = webContents.isFocused()
       // Au premier plan pendant le plein écran, puis de retour à sa place sous l'overlay.
       this.win.contentView.removeChildView(entry.view)
       if (fullscreen) this.win.contentView.addChildView(entry.view)
       else this.win.contentView.addChildView(entry.view, index)
+      // Retirer la vue lui fait perdre le clavier : sans cela, Espace ou les flèches n'atteignent plus le lecteur.
+      // Seulement si elle l'avait : focus() ramènerait sinon la fenêtre devant une autre app.
+      if (hadFocus) webContents.focus()
     }
     this.layout()
     this.events.onPageFullscreen(id, fullscreen)
