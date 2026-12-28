@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decidedOrigins, parseSiteOrigin, sitePermissions } from '../src/shared/sitePermissions'
+import { decidedOrigins, parseSiteOrigin, permissionChoices, sitePermissions } from '../src/shared/sitePermissions'
 
 const site = 'https://exemple.com'
 
@@ -15,6 +15,13 @@ describe('sitePermissions', () => {
     expect(list).toHaveLength(6)
     expect(list.at(-1)).toMatchObject({ label: 'Applications externes (slack:)', decision: 'allow' })
     expect(list.find((p) => p.label === 'Position')?.decision).toBe('deny')
+  })
+})
+
+describe('permissionChoices', () => {
+  it('ne propose « sans transmettre » que pour la position', () => {
+    expect(permissionChoices(`${site}|geolocation`).map(([decision]) => decision)).toEqual([null, 'allow', 'withhold', 'deny'])
+    expect(permissionChoices(`${site}|media:video`).map(([decision]) => decision)).toEqual([null, 'allow', 'deny'])
   })
 })
 

@@ -40,7 +40,7 @@ import {
   type TabRecord,
 } from '../shared/model'
 import { LIMIT_PRESETS, formatDuration, type SiteBlock } from '../shared/screenTime'
-import { sitePermissions, type PermissionDecision, type SitePermission } from '../shared/sitePermissions'
+import { permissionChoices, sitePermissions, type PermissionDecision, type SitePermission } from '../shared/sitePermissions'
 import { SEARCH_ENGINES, hostOf, isDevModeUrl, resolveInput } from '../shared/search'
 import type { App } from './App'
 import { installArcExtensions } from './arcExtensions'
@@ -535,9 +535,7 @@ export class Browser {
     })
     Menu.buildFromTemplate([
       { label: `${label} pour ${host}`, enabled: false },
-      choice('Demander', null),
-      choice('Autoriser', 'allow'),
-      choice('Bloquer', 'deny'),
+      ...permissionChoices(key).map(([decision, text]) => choice(text, decision)),
     ]).popup({ window: this.win })
   }
 

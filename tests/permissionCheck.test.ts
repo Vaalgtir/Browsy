@@ -71,6 +71,15 @@ describe('décisions caméra et micro', () => {
   })
 })
 
+describe('position autorisée sans être transmise', () => {
+  const decisions = { [`${site}|geolocation`]: 'withhold' as const }
+
+  it('laisse le site se croire autorisé, sans réponse à sa demande', () => {
+    expect(checkPermission(decisions, site, 'geolocation')).toBe(true)
+    expect(decisionFor(decisions, permissionKeys(site, 'geolocation', {}))).toBe('withhold')
+  })
+})
+
 describe('ensureSystemLocation', () => {
   const native = (status: 'allowed' | 'denied' | 'undetermined') => ({ status: () => status, request: vi.fn() })
 

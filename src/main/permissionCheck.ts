@@ -22,9 +22,13 @@ export function permissionKeys(origin: string, permission: string, details: { me
   return types.length ? types.map((type) => `${base}:${type}`) : [base]
 }
 
-/** Réponse déjà connue à une demande : un seul refus suffit à refuser ; sinon null tant qu'il manque une décision. */
+/**
+ * Réponse déjà connue à une demande : un seul refus suffit à refuser ; sinon null tant qu'il manque une décision.
+ * « withhold » : ne pas répondre du tout au site.
+ */
 export function decisionFor(decisions: PermissionDecisions, keys: string[]): Decision | null {
   if (keys.some((key) => decisions[key] === 'deny')) return 'deny'
+  if (keys.some((key) => decisions[key] === 'withhold')) return 'withhold'
   return keys.every((key) => decisions[key] === 'allow') ? 'allow' : null
 }
 
@@ -74,7 +78,8 @@ export function checkPermission(
     return decisions[prefix] !== 'deny' && !(denied('audio') && denied('video'))
   }
   if (matching.some(([, decision]) => decision === 'deny')) return false
-  if (matching.some(([, decision]) => decision === 'allow')) return true
+  // « withhold » compris : le site doit se croire autorisé.
+  if (matching.some(([, decision]) => decision !== 'deny')) return true
   return ASKED_ON_USE.has(permission)
 }
 
