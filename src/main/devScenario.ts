@@ -1,11 +1,12 @@
 import { writeFileSync } from 'node:fs'
 import type { App } from './App'
 import type { Browser } from './Browser'
+import { permissionDecisions } from './permissions'
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,toast-qr,floating,fullscreen,fullscreen-sidebar,sidebar-icons,screen-time),
+ * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,toast-qr,floating,fullscreen,fullscreen-sidebar,sidebar-icons,screen-time,sites),
  * pour vérifier le rendu sans permission d'enregistrement d'écran.
  */
 export async function runScenarios(app: App, browser: Browser, names: string[], prefix: string): Promise<void> {
@@ -284,6 +285,37 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       const { BrowserWindow } = await import('electron')
       const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=settings'))
       if (win) await shot(win.webContents, name)
+    } else if (name === 'sites') {
+      // Réglages > Sites : ajout d'un site, blocage de sa caméra, puis oubli. Modifie les autorisations : profil jetable.
+      if (!process.env.BROWSY_USER_DATA) {
+        console.log('[scenario] sites : profil jetable requis (BROWSY_USER_DATA)')
+        continue
+      }
+      app.openSettings('sites')
+      await delay(2500)
+      const { BrowserWindow } = await import('electron')
+      const wc = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=settings'))?.webContents
+      if (!wc) continue
+      const run = async (code: string) => {
+        await wc.executeJavaScript(code)
+        await delay(500)
+      }
+      const denied = () => permissionDecisions()['https://exemple.com|media:video'] === 'deny'
+      await run(`(() => {
+        const input = document.querySelector('.settings-add input')
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'exemple.com')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })()`)
+      await run("document.querySelector('.settings-add button').click()")
+      await run(`(() => {
+        const select = document.querySelector('.site-permission select')
+        select.value = 'deny'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      })()`)
+      console.log(`[scenario] sites blocage : ${denied() ? 'OK' : 'ÉCHEC'}`)
+      await shot(wc, name)
+      await run("document.querySelector('.site-group-body .settings-button').click()")
+      console.log(`[scenario] sites oubli : ${denied() ? 'ÉCHEC' : 'OK'}`)
     } else if (name === 'import') {
       // Réglages > Importer : étape 1 (navigateur), puis étape 2 (données).
       app.openSettings('import')

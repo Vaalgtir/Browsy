@@ -283,3 +283,6 @@ export const IconBell = () => (
     <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.2 1H2.8zM6.6 14h2.8" />
   </svg>
 )
+
+/** Pictogrammes des autorisations d'un site. */
+export const PERMISSION_ICONS = { camera: IconCamera, mic: IconMic, location: IconLocation, notifications: IconBell, shield: IconShield }

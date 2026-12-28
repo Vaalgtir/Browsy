@@ -6,6 +6,15 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Ajouts
+
+- Autorisations par site : le menu des contrôles du site affiche toujours la caméra, le micro, la position, les notifications et le presse-papiers, même si le site n'a encore rien demandé. Chacune se règle sur « Demander », « Autoriser » ou « Bloquer ».
+- Réglages › Sites : la liste de tous les sites dont une autorisation a été réglée, avec recherche, modification, oubli d'un site et ajout d'un site à l'avance.
+
+### Modifications
+
+- La caméra et le micro se règlent séparément. Les accords déjà donnés pour les deux à la fois sont conservés.
+
 ## [0.3.0] — 2026-12-28
 
 ### Ajouts

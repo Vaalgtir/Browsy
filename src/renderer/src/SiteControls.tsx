@@ -3,7 +3,7 @@ import type { ExtensionInfo, OverlayState } from '../../shared/ipc'
 import type { Rect } from '../../shared/layout'
 import { formatDuration, type SiteUsage } from '../../shared/screenTime'
 import { useExtensionActions } from './extensionActions'
-import { IconClose, IconCode, IconHourglass, IconInspect, IconLink, IconLock, IconMore, IconPlus, IconSearch, IconShield, IconWarning } from './icons'
+import { IconCode, IconHourglass, IconInspect, IconLink, IconLock, IconMore, IconPlus, IconSearch, IconWarning, PERMISSION_ICONS } from './icons'
 import { applyTheme } from './theme'
 import { browsy } from './useBrowser'
 
@@ -77,18 +77,29 @@ export function SiteControls({ overlay }: { overlay: Extract<OverlayState, { kin
             </button>
           </div>
         )}
-        {site.permissions.map((p) => (
-          <SettingRow
-            key={p.key}
-            icon={<IconShield />}
-            title={p.label}
-            state={p.decision === 'allow' ? 'Autorisé' : 'Bloqué'}
-            on={p.decision === 'allow'}
-            onClick={() => dispatch({ type: 'site.permission', origin: site.origin, key: p.key, decision: p.decision === 'allow' ? 'deny' : 'allow' })}
-            onReset={() => dispatch({ type: 'site.permission', origin: site.origin, key: p.key, decision: null })}
-          />
-        ))}
       </section>
+
+      {site.permissions.length > 0 && (
+        <section className="site-section">
+          <h3>Autorisations</h3>
+          {site.permissions.map(({ key, label, icon, decision }) => {
+            const Icon = PERMISSION_ICONS[icon]
+            return (
+              <div key={key} className="setting-row">
+                <button className="setting-main" aria-haspopup="menu" onClick={() => dispatch({ type: 'site.permissionMenu', tabId: site.tabId, key })}>
+                  <span className={decision === 'allow' ? 'setting-icon on' : 'setting-icon'}>
+                    <Icon />
+                  </span>
+                  <span className="setting-text">
+                    <span className="setting-title">{label}</span>
+                    <span className="setting-state">{decision === 'allow' ? 'Autorisé' : decision === 'deny' ? 'Bloqué' : 'Demander'}</span>
+                  </span>
+                </button>
+              </div>
+            )
+          })}
+        </section>
+      )}
 
       <footer className="site-footer">
         {isWeb ? (
@@ -110,7 +121,7 @@ export function SiteControls({ overlay }: { overlay: Extract<OverlayState, { kin
 const usageLabel = ({ usedMs, limit }: SiteUsage) => (limit ? `${formatDuration(usedMs)} sur ${formatDuration(limit.allowedMs)}` : `${formatDuration(usedMs)} aujourd’hui`)
 
 /** Ligne de réglage façon Arc : pastille ronde (pleine si actif), titre, état ; un clic bascule. */
-function SettingRow({ icon, title, state, on, onClick, onReset }: { icon: ReactNode; title: string; state: string; on: boolean; onClick(): void; onReset?(): void }) {
+function SettingRow({ icon, title, state, on, onClick }: { icon: ReactNode; title: string; state: string; on: boolean; onClick(): void }) {
   return (
     <div className="setting-row">
       <button className="setting-main" role="switch" aria-checked={on} onClick={onClick}>
@@ -120,11 +131,6 @@ function SettingRow({ icon, title, state, on, onClick, onReset }: { icon: ReactN
           <span className="setting-state">{state}</span>
         </span>
       </button>
-      {onReset && (
-        <button className="setting-reset" title="Redemander à chaque visite" aria-label={`${title} : redemander à chaque visite`} onClick={onReset}>
-          <IconClose />
-        </button>
-      )}
     </div>
   )
 }
