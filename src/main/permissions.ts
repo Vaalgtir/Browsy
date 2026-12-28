@@ -1,14 +1,16 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, app, dialog, systemPreferences, type Session, type WebContents } from 'electron'
-import type { PermissionIcon } from '../shared/ipc'
+import type { PermissionDecisions, PermissionIcon } from '../shared/sitePermissions'
 import { loadNativeModule } from './nativeModule'
 import {
   checkPermission,
+  decisionFor,
   ensureSystemLocation,
   isUnscopedExternal,
-  permissionKey,
+  permissionKeys,
   schemeOf,
+  splitMediaDecisions,
   type Decision,
   type NativeLocation,
 } from './permissionCheck'
@@ -17,12 +19,6 @@ import {
  * Electron accorde par défaut toutes les permissions aux sites. On fait comme Chrome :
  * on demande pour les permissions sensibles, et on mémorise la réponse par origine.
  */
-
-export interface StoredPermission {
-  key: string
-  label: string
-  decision: Decision
-}
 
 /** Permissions accordées sans demander (comme Chrome). */
 const ALWAYS_ALLOWED = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock', 'keyboardLock', 'window-management'])
@@ -41,12 +37,12 @@ const LABELS: Record<string, string> = {
 }
 
 const decisionsFile = () => join(app.getPath('userData'), 'permissions.json')
-let decisions: Record<string, Decision> | null = null
+let decisions: PermissionDecisions | null = null
 
-function load(): Record<string, Decision> {
+function load(): PermissionDecisions {
   if (!decisions) {
     try {
-      decisions = existsSync(decisionsFile()) ? JSON.parse(readFileSync(decisionsFile(), 'utf8')) : {}
+      decisions = existsSync(decisionsFile()) ? splitMediaDecisions(JSON.parse(readFileSync(decisionsFile(), 'utf8'))) : {}
     } catch {
       decisions = {}
     }
@@ -55,47 +51,28 @@ function load(): Record<string, Decision> {
   return decisions!
 }
 
-function remember(key: string, decision: Decision | null): void {
-  if (decision) load()[key] = decision
-  else delete load()[key]
+function remember(keys: string[], decision: Decision | null): void {
+  const all = load()
+  for (const key of keys) {
+    if (decision) all[key] = decision
+    else delete all[key]
+  }
   writeFileSync(decisionsFile(), JSON.stringify(decisions, null, 2))
 }
 
-/** Libellé lisible d'une clé « origine|permission[:médias] ». */
-function labelOf(key: string): string {
-  const [, rest = ''] = key.split('|')
-  const [permission, scope] = rest.split(':')
-  if (permission === 'media') {
-    const types = scope?.split('+') ?? []
-    if (types.includes('video') && types.includes('audio')) return 'Caméra et micro'
-    if (types.includes('video')) return 'Caméra'
-    if (types.includes('audio')) return 'Micro'
-  }
-  if (permission === 'openExternal' && scope) return `Applications externes (${scope}:)`
-  const names: Record<string, string> = {
-    notifications: 'Notifications',
-    geolocation: 'Position',
-    'clipboard-read': 'Presse-papiers',
-    midi: 'Appareils MIDI',
-    midiSysex: 'Appareils MIDI',
-    openExternal: 'Applications externes',
-    'idle-detection': "Détection d'inactivité",
-    'storage-access': 'Cookies intersites',
-    'top-level-storage-access': 'Cookies intersites',
-  }
-  return names[permission] ?? permission
-}
-
-/** Décisions mémorisées pour une origine (menu « Contrôles du site »). */
-export function permissionsFor(origin: string): StoredPermission[] {
-  return Object.entries(load())
-    .filter(([key]) => key.startsWith(`${origin}|`))
-    .map(([key, decision]) => ({ key, label: labelOf(key), decision }))
+/** Toutes les décisions mémorisées (contrôles du site, Réglages › Sites). */
+export function permissionDecisions(): PermissionDecisions {
+  return load()
 }
 
 /** Modifie (ou oublie, avec null) une décision mémorisée. */
 export function setPermission(key: string, decision: Decision | null): void {
-  remember(key, decision)
+  remember([key], decision)
+}
+
+/** Oublie toutes les décisions d'un site : il devra redemander. */
+export function forgetSite(origin: string): void {
+  remember(Object.keys(load()).filter((key) => key.startsWith(`${origin}|`)), null)
 }
 
 function originOf(url: string): string {
@@ -208,21 +185,24 @@ export function installPermissionHandler(ses: Session): void {
     const origin = originOf(url)
     const mediaTypes = 'mediaTypes' in details ? (details.mediaTypes as string[]) : undefined
     const externalURL = 'externalURL' in details ? details.externalURL : undefined
-    const key = permissionKey(origin, permission, { mediaTypes, externalURL })
-    const label =
-      permission === 'media'
-        ? mediaLabel(mediaTypes)
-        : permission === 'openExternal'
-          ? externalLabel(externalURL)
-          : (LABELS[permission] ?? `utiliser « ${permission} »`)
+    const keys = permissionKeys(origin, permission, { mediaTypes, externalURL })
 
-    let decision = load()[key]
+    let decision = decisionFor(load(), keys)
     if (!decision) {
       const host = origin.replace(/^https?:\/\//, '')
-      const answer = await ask(wc, key, { host, label, icon: iconOf(permission, mediaTypes) })
+      // Caméra déjà autorisée, micro pas encore décidé : la question ne porte que sur le micro.
+      const missing = keys.filter((key) => !load()[key])
+      const asked = mediaTypes?.filter((type) => missing.some((key) => key.endsWith(`:${type}`)))
+      const label =
+        permission === 'media'
+          ? mediaLabel(asked)
+          : permission === 'openExternal'
+            ? externalLabel(externalURL)
+            : (LABELS[permission] ?? `utiliser « ${permission} »`)
+      const answer = await ask(wc, missing.join(), { host, label, icon: iconOf(permission, asked) })
       decision = answer.decision
       // Lien externe au type illisible : l'accord vaudrait pour toutes les applications, on ne le retient pas.
-      if (answer.rememberIt && !isUnscopedExternal(key)) remember(key, decision)
+      if (answer.rememberIt && !missing.some(isUnscopedExternal)) remember(missing, decision)
     }
     if (decision === 'allow' && permission === 'media') return callback(await ensureSystemAccess(mediaTypes))
     if (decision === 'allow' && permission === 'geolocation') return callback(ensureSystemLocation(systemLocation()))

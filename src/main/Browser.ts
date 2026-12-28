@@ -40,6 +40,7 @@ import {
   type TabRecord,
 } from '../shared/model'
 import { LIMIT_PRESETS, formatDuration, type SiteBlock } from '../shared/screenTime'
+import { sitePermissions, type PermissionDecision, type SitePermission } from '../shared/sitePermissions'
 import { SEARCH_ENGINES, hostOf, isDevModeUrl, resolveInput } from '../shared/search'
 import type { App } from './App'
 import { installArcExtensions } from './arcExtensions'
@@ -49,7 +50,7 @@ import { Bubble, FloatingSidebar, FLOATING_MARGIN, loadUi } from './floating'
 import { answerDialog, openDialog } from './dialogs'
 import { Overlay } from './Overlay'
 import { holdPage } from './pageHold'
-import { permissionsFor, setPermission, type PermissionAnswer, type PermissionPrompt } from './permissions'
+import { forgetSite, permissionDecisions, setPermission, type PermissionAnswer, type PermissionPrompt } from './permissions'
 import { extensionsPathOf, partitionOf, type ProfileContext } from './profiles'
 import type { TrackedPage } from './screenTimeTracker'
 import { TabViews } from './TabViews'
@@ -516,6 +517,27 @@ export class Browser {
       ...[...LIMIT_PRESETS, ...custom].sort((a, b) => a - b).map((minutes) => choice(formatDuration(minutes * 60_000), minutes)),
       { type: 'separator' },
       { label: 'Autre durée…', click: () => this.app.openSettings('screen-time') },
+    ]).popup({ window: this.win })
+  }
+
+  /** Choix pour une autorisation du site affiché. */
+  private permissionMenu(host: string, { key, label, decision: current }: SitePermission): void {
+    const choice = (text: string, decision: PermissionDecision | null): Electron.MenuItemConstructorOptions => ({
+      label: text,
+      type: 'radio',
+      checked: current === decision,
+      click: () => {
+        if (decision === current) return
+        void this.dispatch({ type: 'site.permission', key, decision })
+        // Une page garde ce qu'elle a déjà obtenu (caméra en cours, par exemple).
+        this.showToast(`${label} : ${text.toLowerCase()}`, 'Recharge la page pour appliquer')
+      },
+    })
+    Menu.buildFromTemplate([
+      { label: `${label} pour ${host}`, enabled: false },
+      choice('Demander', null),
+      choice('Autoriser', 'allow'),
+      choice('Bloquer', 'deny'),
     ]).popup({ window: this.win })
   }
 
@@ -1258,7 +1280,7 @@ export class Browser {
       secure,
       zoom: wc?.getZoomFactor() ?? 1,
       devMode: isDevModeUrl(url, this.state.settings.devModeHosts),
-      permissions: origin ? permissionsFor(origin) : [],
+      permissions: /^https?:/.test(origin) ? sitePermissions(permissionDecisions(), origin) : [],
       screenTime: this.isPrivate ? null : this.app.screenTime.usageFor(url),
     }
   }
@@ -1712,6 +1734,16 @@ export class Browser {
         setPermission(action.key, action.decision)
         if (this.overlay.current.kind === 'site-controls') void this.openSiteControls()
         break
+      case 'site.forgetPermissions':
+        forgetSite(action.origin)
+        if (this.overlay.current.kind === 'site-controls') void this.openSiteControls()
+        break
+      case 'site.permissionMenu': {
+        const site = await this.siteInfo(action.tabId)
+        const permission = site?.permissions.find((p) => p.key === action.key)
+        if (site && permission) this.permissionMenu(site.host, permission)
+        break
+      }
       case 'site.moreMenu': {
         const site = await this.siteInfo(action.tabId)
         Menu.buildFromTemplate([
@@ -1721,6 +1753,7 @@ export class Browser {
             click: () => void this.dispatch({ type: 'site.clearData', tabId: action.tabId }),
           },
           { type: 'separator' },
+          { label: 'Autorisations des sites…', click: () => this.app.openSettings('sites') },
           { label: 'Réglages de Browsy…', click: () => void this.dispatch({ type: 'ui.openSettings' }) },
         ]).popup({ window: this.win })
         break

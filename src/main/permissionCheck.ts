@@ -1,4 +1,6 @@
-export type Decision = 'allow' | 'deny'
+import type { PermissionDecision as Decision, PermissionDecisions } from '../shared/sitePermissions'
+
+export type { Decision }
 
 /** Schéma d'un lien externe (« zoommtg » pour zoommtg://…), ou null s'il est illisible. */
 export function schemeOf(url: string | undefined): string | null {
@@ -6,12 +8,36 @@ export function schemeOf(url: string | undefined): string | null {
 }
 
 /**
- * Clé d'une décision : « origine|permission[:précision] ». La précision limite l'accord à ce qui a été
- * demandé : les médias (« audio+video »), ou le type de lien pour l'ouverture d'une application externe.
+ * Clés des décisions dont dépend une demande : « origine|permission[:précision] ». La précision limite
+ * l'accord à ce qui a été demandé : un média (« audio », « video »), ou le type de lien pour l'ouverture
+ * d'une application externe. Une demande de caméra et de micro dépend de deux décisions, réglables séparément.
  */
-export function permissionKey(origin: string, permission: string, details: { mediaTypes?: string[]; externalURL?: string }): string {
-  const scope = permission === 'openExternal' ? schemeOf(details.externalURL) : [...(details.mediaTypes ?? [])].sort().join('+')
-  return `${origin}|${permission}${scope ? `:${scope}` : ''}`
+export function permissionKeys(origin: string, permission: string, details: { mediaTypes?: string[]; externalURL?: string }): string[] {
+  const base = `${origin}|${permission}`
+  if (permission === 'openExternal') {
+    const scheme = schemeOf(details.externalURL)
+    return [scheme ? `${base}:${scheme}` : base]
+  }
+  const types = [...new Set(details.mediaTypes ?? [])].sort()
+  return types.length ? types.map((type) => `${base}:${type}`) : [base]
+}
+
+/** Réponse déjà connue à une demande : un seul refus suffit à refuser ; sinon null tant qu'il manque une décision. */
+export function decisionFor(decisions: PermissionDecisions, keys: string[]): Decision | null {
+  if (keys.some((key) => decisions[key] === 'deny')) return 'deny'
+  return keys.every((key) => decisions[key] === 'allow') ? 'allow' : null
+}
+
+/** Anciennes décisions « caméra et micro » d'un seul tenant : une par média, sans écraser une décision plus précise. */
+export function splitMediaDecisions(decisions: PermissionDecisions): PermissionDecisions {
+  const result = { ...decisions }
+  for (const [key, decision] of Object.entries(decisions)) {
+    const match = /^(.*\|media:)(.+\+.+)$/.exec(key)
+    if (!match) continue
+    delete result[key]
+    for (const type of match[2].split('+')) result[match[1] + type] ??= decision
+  }
+  return result
 }
 
 /** Accord d'avant la version par type de lien : il valait pour toutes les applications, on ne le reprend pas. */
@@ -32,7 +58,7 @@ const ASKED_ON_USE = new Set(['media', 'geolocation', 'clipboard-read', 'midi', 
  * « caméra bloquée » sans pop-up). Seul un refus mémorisé répond donc « non ».
  */
 export function checkPermission(
-  decisions: Record<string, Decision>,
+  decisions: PermissionDecisions,
   origin: string,
   permission: string,
   mediaType?: string,
@@ -40,10 +66,13 @@ export function checkPermission(
   const prefix = `${origin}|${permission}`
   const matching = Object.entries(decisions).filter(([key]) => {
     if (key !== prefix && !key.startsWith(`${prefix}:`)) return false
-    if (permission !== 'media' || !mediaType || mediaType === 'unknown') return true
-    const types = key.slice(prefix.length + 1).split('+')
-    return types.includes(mediaType)
+    return permission !== 'media' || key === `${prefix}:${mediaType}`
   })
+  // Média non précisé : un refus de la caméra seule ne doit pas bloquer le micro, la vraie demande tranchera.
+  if (permission === 'media' && (!mediaType || mediaType === 'unknown')) {
+    const denied = (type: string) => decisions[`${prefix}:${type}`] === 'deny'
+    return decisions[prefix] !== 'deny' && !(denied('audio') && denied('video'))
+  }
   if (matching.some(([, decision]) => decision === 'deny')) return false
   if (matching.some(([, decision]) => decision === 'allow')) return true
   return ASKED_ON_USE.has(permission)

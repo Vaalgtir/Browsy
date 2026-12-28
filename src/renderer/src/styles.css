@@ -1665,23 +1665,6 @@ html[data-view='fly'] {
   font-size: 15px;
 }
 
-/* « Redemander » : discret, révélé au survol de la ligne ou au clavier. */
-.setting-reset {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  color: var(--sb-muted);
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.setting-row:hover .setting-reset,
-.setting-reset:focus-visible {
-  opacity: 1;
-}
-
 .site-footer {
   display: flex;
   align-items: center;
@@ -1722,11 +1705,6 @@ html[data-view='fly'] {
 
   .setting-row:hover {
     background: var(--sc-row-hover);
-  }
-
-  .setting-reset:hover {
-    background: var(--sc-pill);
-    color: var(--sb-text);
   }
 
   html[data-view='overlay'] .icon-button:hover {
@@ -4462,4 +4440,68 @@ html[data-appearance='dark'] .limit-screen,
   .limit-extend:active {
     transform: none;
   }
+}
+
+/* ── Réglages › Sites : autorisations par site ────────────────────────── */
+
+.site-group {
+  border-bottom: 0.5px solid var(--surface-border);
+}
+
+.site-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+}
+
+.site-group-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.site-group-name span,
+.site-group-name small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.site-group-name span {
+  font-weight: 550;
+}
+
+.site-group-name small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.site-group-body {
+  padding: 0 0 12px 22px;
+}
+
+.site-permission {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+}
+
+.site-permission > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.site-permission svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.site-group-body .settings-button {
+  margin-top: 8px;
 }

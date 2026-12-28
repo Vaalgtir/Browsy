@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import type { OverlayState, PermissionDecision } from '../../shared/ipc'
-import { IconBell, IconCamera, IconLocation, IconMic, IconShield } from './icons'
+import type { OverlayState } from '../../shared/ipc'
+import type { PermissionDecision } from '../../shared/sitePermissions'
+import { PERMISSION_ICONS } from './icons'
 import { useFitToContent } from './SiteControls'
 import { applyTheme } from './theme'
 import { browsy } from './useBrowser'
-
-const ICONS = { camera: IconCamera, mic: IconMic, location: IconLocation, notifications: IconBell, shield: IconShield }
 
 /** Demande d'autorisation d'un site, ancrée sous la barre d'adresse, aux couleurs du Space (comme les contrôles du site). */
 export function PermissionPrompt({ overlay }: { overlay: Extract<OverlayState, { kind: 'permission' }> }) {
@@ -18,7 +17,7 @@ export function PermissionPrompt({ overlay }: { overlay: Extract<OverlayState, {
   useEffect(() => ref.current?.focus({ preventScroll: true }), [ref])
 
   const answer = (decision: PermissionDecision) => browsy().dispatch({ type: 'permission.answer', requestId: overlay.requestId, decision, remember })
-  const Icon = ICONS[overlay.icon]
+  const Icon = PERMISSION_ICONS[overlay.icon]
   return (
     <div
       ref={ref}

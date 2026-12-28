@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { checkPermission, ensureSystemLocation, isUnscopedExternal, permissionKey } from '../src/main/permissionCheck'
+import { checkPermission, decisionFor, ensureSystemLocation, isUnscopedExternal, permissionKeys, splitMediaDecisions } from '../src/main/permissionCheck'
 
 const site = 'https://meet.example.com'
 
@@ -30,21 +30,44 @@ describe('checkPermission', () => {
   })
 })
 
-describe('permissionKey', () => {
+describe('permissionKeys', () => {
   it('distingue les applications externes par type de lien', () => {
-    const zoom = permissionKey(site, 'openExternal', { externalURL: 'ZoomMtg://zoom.us/join?confno=1' })
+    const [zoom] = permissionKeys(site, 'openExternal', { externalURL: 'ZoomMtg://zoom.us/join?confno=1' })
     expect(zoom).toBe(`${site}|openExternal:zoommtg`)
-    expect(permissionKey(site, 'openExternal', { externalURL: 'slack://open' })).not.toBe(zoom)
+    expect(permissionKeys(site, 'openExternal', { externalURL: 'slack://open' })).not.toContain(zoom)
     expect(isUnscopedExternal(zoom)).toBe(false)
   })
 
   it('signale un accord valable pour toutes les applications', () => {
-    expect(isUnscopedExternal(permissionKey(site, 'openExternal', {}))).toBe(true)
+    expect(isUnscopedExternal(permissionKeys(site, 'openExternal', {})[0])).toBe(true)
   })
 
-  it('garde le format des autres permissions', () => {
-    expect(permissionKey(site, 'media', { mediaTypes: ['video', 'audio'] })).toBe(`${site}|media:audio+video`)
-    expect(permissionKey(site, 'notifications', {})).toBe(`${site}|notifications`)
+  it('sépare la caméra du micro et garde le format des autres permissions', () => {
+    expect(permissionKeys(site, 'media', { mediaTypes: ['video', 'audio'] })).toEqual([`${site}|media:audio`, `${site}|media:video`])
+    expect(permissionKeys(site, 'notifications', {})).toEqual([`${site}|notifications`])
+  })
+})
+
+describe('décisions caméra et micro', () => {
+  const [audio, video] = permissionKeys(site, 'media', { mediaTypes: ['audio', 'video'] })
+
+  it('redemande tant qu’il manque une décision, refuse dès qu’un média est bloqué', () => {
+    expect(decisionFor({ [video]: 'allow' }, [audio, video])).toBeNull()
+    expect(decisionFor({ [video]: 'allow', [audio]: 'allow' }, [audio, video])).toBe('allow')
+    expect(decisionFor({ [video]: 'deny' }, [audio, video])).toBe('deny')
+  })
+
+  it('reprend un accord commun sans écraser une décision plus précise', () => {
+    expect(splitMediaDecisions({ [`${site}|media:audio+video`]: 'allow', [video]: 'deny', [`${site}|geolocation`]: 'allow' })).toEqual({
+      [audio]: 'allow',
+      [video]: 'deny',
+      [`${site}|geolocation`]: 'allow',
+    })
+  })
+
+  it('ne bloque pas une vérification sans média précisé pour un seul refus', () => {
+    expect(checkPermission({ [video]: 'deny' }, site, 'media', 'unknown')).toBe(true)
+    expect(checkPermission({ [video]: 'deny', [audio]: 'deny' }, site, 'media', 'unknown')).toBe(false)
   })
 })
 

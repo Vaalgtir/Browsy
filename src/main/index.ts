@@ -11,6 +11,7 @@ import { CHROME_USER_AGENT } from './chromeIdentity'
 import { attachDevProbe } from './devProbe'
 import { runScenarios } from './devScenario'
 import { registerExtensionClipboard } from './extensionClipboard'
+import { permissionDecisions } from './permissions'
 import { partitionOf } from './profiles'
 import { applyPendingReset } from './reset'
 
@@ -89,6 +90,7 @@ function registerIpc(): void {
   ipcMain.handle('ui:history', (e, query: string) => (windowOf(e.sender) ?? browsy?.mainWindow())?.searchHistory(query) ?? [])
   ipcMain.handle('ui:commands', () => browsy?.commands() ?? [])
   ipcMain.handle('ui:screen-time', (_e, weekStart: string) => browsy?.screenTime.week(weekStart))
+  ipcMain.handle('ui:permission-decisions', () => permissionDecisions())
   ipcMain.handle('ui:import-sources', () => browsy?.importSources() ?? [])
   ipcMain.handle('ui:import-preview', (_e, source: ImportSourceId) => browsy?.importPreview(source))
   ipcMain.handle('ui:import-run', (_e, source: ImportSourceId, options: ImportOptions) => browsy?.runImport(source, options))

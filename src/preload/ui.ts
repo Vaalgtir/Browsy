@@ -25,6 +25,7 @@ const api: UiApi = {
   searchHistory: (query) => ipcRenderer.invoke('ui:history', query),
   commands: () => ipcRenderer.invoke('ui:commands'),
   screenTime: (weekStart) => ipcRenderer.invoke('ui:screen-time', weekStart),
+  permissionDecisions: () => ipcRenderer.invoke('ui:permission-decisions'),
   getLittle: () => ipcRenderer.invoke('ui:get-little'),
   onLittle: (listener) => subscribe<LittleState>('ui:little', listener),
   importSources: () => ipcRenderer.invoke('ui:import-sources'),

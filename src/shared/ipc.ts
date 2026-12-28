@@ -2,6 +2,7 @@ import type { ChangelogEntry } from './changelog'
 import type { Layout, Rect } from './layout'
 import type { Id, LiveTab, PersistedState, Settings, SpaceTheme, TabLocation } from './model'
 import type { ScreenTimeWeek, SiteBlock, SiteUsage } from './screenTime'
+import type { PermissionDecision, PermissionDecisions, PermissionIcon, SitePermission } from './sitePermissions'
 
 /** État envoyé à l'UI (sidebar, sidebar flottante, overlay). Propre à chaque fenêtre. */
 export interface UiState {
@@ -151,6 +152,10 @@ export type BrowserAction =
   /** Durée de conservation des relevés, en jours (0 : sans limite). */
   | { type: 'screenTime.setRetention'; days: number }
   | { type: 'screenTime.clear' }
+  /** Autorisation d'un site (null : redemander). */
+  | { type: 'site.permission'; key: string; decision: PermissionDecision | null }
+  /** Oublie toutes les autorisations d'un site. */
+  | { type: 'site.forgetPermissions'; origin: string }
   /** Hauteur du contenu de la pop-up de mise à jour, pour que sa vue l'épouse. */
   | { type: 'update.fit'; height: number }
 
@@ -167,14 +172,6 @@ export interface Suggestion {
   command?: string
   /** Texte complet à proposer en complétion inline dans le champ (première suggestion seulement). */
   autocomplete?: string
-}
-
-export type PermissionDecision = 'allow' | 'deny'
-
-export interface SitePermission {
-  key: string
-  label: string
-  decision: PermissionDecision
 }
 
 /** Extension du profil affiché qui a un bouton d'action (icône, popup). */
@@ -227,9 +224,6 @@ export interface DialogRequest extends DialogSpec {
   id: number
 }
 
-/** Pictogramme d'une demande d'autorisation. */
-export type PermissionIcon = 'camera' | 'mic' | 'location' | 'notifications' | 'shield'
-
 /** Ce que l'overlay affiche. */
 export type OverlayState =
   | { kind: 'hidden' }
@@ -255,7 +249,8 @@ export type OverlayAction =
   | { type: 'commandBar.submit'; input: string; suggestion?: Suggestion }
   | { type: 'find.query'; text: string; forward: boolean; findNext: boolean }
   | { type: 'site.zoom'; tabId: Id; delta: number }
-  | { type: 'site.permission'; origin: string; key: string; decision: PermissionDecision | null }
+  /** Menu d'une autorisation du site : demander, autoriser, bloquer. */
+  | { type: 'site.permissionMenu'; tabId: Id; key: string }
   | { type: 'site.clearData'; tabId: Id }
   /** Bouton choisi dans une boîte de dialogue (overlay ou fenêtre de réglages). */
   | { type: 'dialog.answer'; id: number; index: number }
@@ -371,6 +366,8 @@ export interface UiApi {
   commands(): Promise<CommandInfo[]>
   /** Temps d'écran de la semaine qui commence ce lundi (« 2026-12-28 »), et de la précédente. */
   screenTime(weekStart: string): Promise<ScreenTimeWeek>
+  /** Autorisations mémorisées de tous les sites. */
+  permissionDecisions(): Promise<PermissionDecisions>
   getLittle(): Promise<LittleState | null>
   onLittle(listener: (state: LittleState) => void): () => void
   importSources(): Promise<ImportSource[]>
