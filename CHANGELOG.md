@@ -6,6 +6,8 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+## [0.4.0] — 2026-12-28
+
 ### Ajouts
 
 - Autorisations par site : le menu des contrôles du site affiche toujours la caméra, le micro, la position, les notifications et le presse-papiers, même si le site n'a encore rien demandé. Chacune se règle sur « Demander », « Autoriser » ou « Bloquer ».
