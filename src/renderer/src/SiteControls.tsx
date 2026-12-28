@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { ExtensionInfo, OverlayState } from '../../shared/ipc'
 import type { Rect } from '../../shared/layout'
 import { formatDuration, type SiteUsage } from '../../shared/screenTime'
+import type { PermissionDecision } from '../../shared/sitePermissions'
 import { useExtensionActions } from './extensionActions'
 import { IconCode, IconHourglass, IconInspect, IconLink, IconLock, IconMore, IconPlus, IconSearch, IconWarning, PERMISSION_ICONS } from './icons'
 import { applyTheme } from './theme'
@@ -92,7 +93,7 @@ export function SiteControls({ overlay }: { overlay: Extract<OverlayState, { kin
                   </span>
                   <span className="setting-text">
                     <span className="setting-title">{label}</span>
-                    <span className="setting-state">{decision === 'allow' ? 'Autorisé' : decision === 'deny' ? 'Bloqué' : 'Demander'}</span>
+                    <span className="setting-state">{decision ? DECISION_STATES[decision] : 'Demander'}</span>
                   </span>
                 </button>
               </div>
@@ -117,6 +118,8 @@ export function SiteControls({ overlay }: { overlay: Extract<OverlayState, { kin
     </div>
   )
 }
+
+const DECISION_STATES: Record<PermissionDecision, string> = { allow: 'Autorisé', withhold: 'Autorisé, non transmis', deny: 'Bloqué' }
 
 const usageLabel = ({ usedMs, limit }: SiteUsage) => (limit ? `${formatDuration(usedMs)} sur ${formatDuration(limit.allowedMs)}` : `${formatDuration(usedMs)} aujourd’hui`)
 

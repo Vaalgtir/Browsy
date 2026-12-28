@@ -1,6 +1,10 @@
 /** Autorisations mémorisées par site : clés, libellés et listes affichées (contrôles du site, Réglages › Sites). */
 
-export type PermissionDecision = 'allow' | 'deny'
+/**
+ * « withhold » (position seulement) : le site se croit autorisé, mais sa demande reste sans réponse.
+ * Il n'a au mieux qu'une erreur « délai dépassé », s'il a lui-même fixé un délai.
+ */
+export type PermissionDecision = 'allow' | 'withhold' | 'deny'
 
 /** Décisions mémorisées, par clé « origine|permission[:précision] ». */
 export type PermissionDecisions = Record<string, PermissionDecision>
@@ -40,6 +44,19 @@ const ICONS: Record<string, PermissionIcon> = {
   'media:audio': 'mic',
   geolocation: 'location',
   notifications: 'notifications',
+}
+
+/** Libellés des choix proposés, dans l'ordre d'affichage (null : le site doit demander). */
+const CHOICES: [PermissionDecision | null, string][] = [
+  [null, 'Demander'],
+  ['allow', 'Autoriser'],
+  ['withhold', 'Autoriser sans transmettre'],
+  ['deny', 'Bloquer'],
+]
+
+/** Choix possibles pour une autorisation : seule la position peut être autorisée sans être transmise. */
+export function permissionChoices(key: string): [PermissionDecision | null, string][] {
+  return CHOICES.filter(([decision]) => decision !== 'withhold' || nameOf(key) === 'geolocation')
 }
 
 /** Partie « permission[:précision] » d'une clé. */

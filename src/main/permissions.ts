@@ -204,6 +204,8 @@ export function installPermissionHandler(ses: Session): void {
       // Lien externe au type illisible : l'accord vaudrait pour toutes les applications, on ne le retient pas.
       if (answer.rememberIt && !missing.some(isUnscopedExternal)) remember(missing, decision)
     }
+    // Autorisé sans transmettre : sans réponse, Chromium laisse le site attendre, et macOS n'est pas sollicité.
+    if (decision === 'withhold') return
     if (decision === 'allow' && permission === 'media') return callback(await ensureSystemAccess(mediaTypes))
     if (decision === 'allow' && permission === 'geolocation') return callback(ensureSystemLocation(systemLocation()))
     callback(decision === 'allow')

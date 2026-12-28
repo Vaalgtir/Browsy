@@ -6,6 +6,10 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Ajouts
+
+- Position : nouveau choix « Autoriser sans transmettre », dans Réglages › Sites et dans le menu des contrôles du site. Le site se croit autorisé, mais sa demande reste sans réponse et il ne reçoit jamais la position. Certains sites attendent alors plus longtemps avant de s'afficher.
+
 ## [0.4.0] — 2026-12-28
 
 ### Ajouts

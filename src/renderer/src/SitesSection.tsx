@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { BrowserAction } from '../../shared/ipc'
-import { decidedOrigins, originLabel, parseSiteOrigin, sitePermissions, type PermissionDecision, type PermissionDecisions } from '../../shared/sitePermissions'
+import { decidedOrigins, originLabel, parseSiteOrigin, permissionChoices, sitePermissions, type PermissionDecision, type PermissionDecisions } from '../../shared/sitePermissions'
 import { IconChevron, IconPlus, PERMISSION_ICONS } from './icons'
 import { browsy } from './useBrowser'
 
@@ -108,8 +108,9 @@ function SiteGroup({ origin, decisions, open, onToggle, onDecide, onForget }: {
   const permissions = sitePermissions(decisions, origin)
   const names = (decision: PermissionDecision) => permissions.filter((p) => p.decision === decision).map((p) => p.label).join(', ')
   const allowed = names('allow')
+  const withheld = names('withhold')
   const denied = names('deny')
-  const summary = [allowed && `Autorisé : ${allowed}`, denied && `Bloqué : ${denied}`].filter(Boolean).join(' · ')
+  const summary = [allowed && `Autorisé : ${allowed}`, withheld && `Autorisé sans transmettre : ${withheld}`, denied && `Bloqué : ${denied}`].filter(Boolean).join(' · ')
   return (
     <div className="site-group">
       <button className="site-group-head" aria-expanded={open} onClick={onToggle}>
@@ -128,9 +129,11 @@ function SiteGroup({ origin, decisions, open, onToggle, onDecide, onForget }: {
                 <Icon />
                 <span>{label}</span>
                 <select value={decision ?? 'ask'} onChange={(e) => onDecide(key, e.target.value === 'ask' ? null : (e.target.value as PermissionDecision))}>
-                  <option value="ask">Demander</option>
-                  <option value="allow">Autoriser</option>
-                  <option value="deny">Bloquer</option>
+                  {permissionChoices(key).map(([choice, text]) => (
+                    <option key={text} value={choice ?? 'ask'}>
+                      {text}
+                    </option>
+                  ))}
                 </select>
               </label>
             )
