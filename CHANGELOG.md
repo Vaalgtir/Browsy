@@ -6,6 +6,8 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+## [0.3.0] — 2026-12-28
+
 ### Ajouts
 
 - Temps d'écran : Browsy mesure le temps passé sur chaque site, en séparant l'usage actif (clavier, souris ou vidéo regardée) du temps inactif. Réglages › Temps d'écran affiche le bilan par semaine ou par jour et les sites les plus utilisés. Les relevés restent sur le Mac, 1 an par défaut (durée réglable), et la navigation privée n'est pas suivie.
