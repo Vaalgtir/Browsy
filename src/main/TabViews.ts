@@ -2,6 +2,7 @@ import { Menu, MenuItem, WebContentsView, clipboard, type BrowserWindow } from '
 import { computeLayout, roundRect, splitPanes, type Layout, type LayoutInput } from '../shared/layout'
 import { isLinkClick, type PageClick } from '../shared/links'
 import type { Id, LiveTab } from '../shared/model'
+import { isHeld } from './pageHold'
 import type { ProfileContext } from './profiles'
 
 export interface TabViewEvents {
@@ -227,7 +228,8 @@ export class TabViews {
     if (this.focusedId) {
       const entry = this.views.get(this.focusedId)!
       entry.profile.extensions?.selectTab(entry.view.webContents)
-      entry.view.webContents.focus()
+      // Page masquée par une limite de temps d'écran : le clavier va à l'interface (Browser.focusPage).
+      if (!isHeld(entry.view.webContents)) entry.view.webContents.focus()
     }
     this.layout()
   }
@@ -295,7 +297,7 @@ export class TabViews {
       else this.win.contentView.addChildView(entry.view, index)
       // Retirer la vue lui fait perdre le clavier : sans cela, Espace ou les flèches n'atteignent plus le lecteur.
       // Seulement si elle l'avait : focus() ramènerait sinon la fenêtre devant une autre app.
-      if (hadFocus) webContents.focus()
+      if (hadFocus && !isHeld(webContents)) webContents.focus()
     }
     this.layout()
     this.events.onPageFullscreen(id, fullscreen)
@@ -310,7 +312,8 @@ export class TabViews {
         canGoBack: wc.navigationHistory.canGoBack(),
         canGoForward: wc.navigationHistory.canGoForward(),
         audible: wc.isCurrentlyAudible(),
-        muted: wc.isAudioMuted(),
+        // Coupé par une limite de temps d'écran : ce n'est pas un choix de l'utilisateur.
+        muted: wc.isAudioMuted() && !isHeld(wc),
         consoleErrors: this.consoleCounts.get(id)?.errors ?? 0,
         consoleWarnings: this.consoleCounts.get(id)?.warnings ?? 0,
         zoom: wc.getZoomFactor(),

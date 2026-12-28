@@ -98,6 +98,7 @@ Tout est stocké en local dans `~/Library/Application Support/Browsy/` :
 |---|---|
 | `browsy-state.json` | Spaces, onglets, favoris, archive et réglages |
 | `history.sqlite` | Historique de navigation (recherche plein texte) |
+| `screen-time.sqlite` | Temps d'écran par site et limites |
 | `Extensions/`, `Profiles/<id>/Extensions/` | Extensions installées, par profil |
 | `Partitions/` | Cookies, connexions et stockage des sites, un dossier par profil |
 
@@ -132,6 +133,7 @@ Browsy est un navigateur complet : il affiche les sites comme Google Chrome (mê
 - **Mini-fenêtre** (⌥⌘N) : petite fenêtre pour un lien rapide ; ⌘O la transforme en onglet sans recharger la page.
 - **Routage des liens** : règles qui décident où s'ouvrent les liens venus d'autres applications (un Space donné, le dernier Space utilisé ou une mini-fenêtre), selon le domaine ou un texte contenu dans l'adresse. Réglages › Liens.
 - **Contrôles du site** (icône dans la barre d'adresse) : sécurité de la connexion, copie du lien (y compris en Markdown), zoom, permissions accordées au site.
+- **Temps d'écran** : temps actif et inactif par site, bilan par semaine ou par jour (Réglages › Temps d'écran), et limite quotidienne par domaine depuis les contrôles du site. Limite atteinte, la page est bloquée ; un bouton ajoute 15 minutes. Tout reste en local, hors navigation privée.
 - **Picture-in-Picture automatique** : une vidéo en lecture passe en fenêtre flottante quand on change d'onglet (désactivable).
 - **Historique** (⌘Y), **téléchargements** (⌥⌘L), recherche dans la page (⌘F), réouverture du dernier onglet fermé (⇧⌘T), impression.
 - **Fenêtres multiples** et **navigation privée** (⇧⌘N, sans extensions ni historique).
@@ -151,7 +153,7 @@ Browsy est un navigateur complet : il affiche les sites comme Google Chrome (mê
 
 ### Personnalisation
 
-- **Réglages** (⌘,) : Général, Profils, Raccourcis, Liens, Avancé.
+- **Réglages** (⌘,) : Général, Profils, Raccourcis, Liens, Temps d'écran, Avancé.
 - **Raccourcis personnalisables** : toutes les commandes des menus peuvent être réassignées, avec détection des conflits.
 - **Thème par Space** : éditeur de couleurs, grain et apparence (Spaces › Thème et icône du Space…).
 
@@ -269,7 +271,7 @@ Outils de développement et de test, tous facultatifs :
 | `BROWSY_LOAD_EXTENSION=<dossier>` | Charge une extension non empaquetée |
 | `BROWSY_ARC_EXTENSIONS=1` | Charge les extensions du navigateur source de l'import (utilisé par `npm run dev:arc`) |
 | `BROWSY_CAPTURE=<préfixe>` | Enregistre des captures PNG de l'interface et de l'onglet, sans permission d'enregistrement d'écran |
-| `BROWSY_SCENARIO=<noms>` | Avec `BROWSY_CAPTURE` : scénarios de captures (`ui`, `site-controls`, `extensions`, `toast`, `floating`, `fullscreen`, `swipe`, `theme`, `settings`, `reset`, `onboarding`, `private`, `little`, `peek`), séparés par des virgules |
+| `BROWSY_SCENARIO=<noms>` | Avec `BROWSY_CAPTURE` : scénarios de captures (`ui`, `site-controls`, `extensions`, `toast`, `floating`, `fullscreen`, `swipe`, `theme`, `settings`, `reset`, `onboarding`, `private`, `little`, `peek`, `screen-time`), séparés par des virgules |
 | `BROWSY_PROBE_SCRIPT=<fichier.js>` | Avec `BROWSY_START_URL` et `BROWSY_CAPTURE` : exécute ce script dans la page, puis capture à nouveau |
 | `BROWSY_PROBE_CLICK=<x>,<y>` | Simule un clic dans la page après le script |
 | `BROWSY_DEBUG_SW=1` | Affiche la console des service workers des extensions |

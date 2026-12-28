@@ -118,6 +118,12 @@ export const IconClock = () => (
   </svg>
 )
 
+export const IconHourglass = () => (
+  <svg {...base}>
+    <path d="M4 2.5h8M4 13.5h8M5 2.5v2.2c0 1.5 3 2.3 3 3.3s-3 1.8-3 3.3v2.2M11 2.5v2.2C11 6.2 8 7 8 8s3 1.8 3 3.3v2.2" />
+  </svg>
+)
+
 export const IconTabs = () => (
   <svg {...base}>
     <rect x="2.5" y="4" width="11" height="9" rx="2" />

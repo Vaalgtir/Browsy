@@ -17,6 +17,8 @@ import { buildMenu } from './menu'
 import { installPermissionHandler, setPermissionPrompter } from './permissions'
 import { installCompatPreload, Profiles, type ExtensionInstallRequest, type ProfileContext } from './profiles'
 import { resetAndRelaunch } from './reset'
+import { ScreenTime } from './ScreenTime'
+import { ScreenTimeTracker } from './screenTimeTracker'
 import { StateStore } from './store'
 import { Updater } from './updater'
 import { discardPendingRestorations, flushRestorableState } from './windowRestoration'
@@ -38,6 +40,8 @@ export class App {
   readonly store = new StateStore()
   readonly state: PersistedState
   readonly history = new History()
+  readonly screenTime = new ScreenTime()
+  private readonly screenTimeTracker: ScreenTimeTracker
   readonly downloads: Downloads
   readonly closed: ClosedTab[] = []
   readonly windows = new Set<Browser>()
@@ -88,6 +92,11 @@ export class App {
       return null
     })
     setInterval(() => this.archiveStale(), ARCHIVE_CHECK_MS)
+    this.screenTimeTracker = new ScreenTimeTracker(
+      this.screenTime,
+      () => [...this.windows, ...this.littles].flatMap((window) => window.trackedPages()),
+      () => this.checkScreenTime(),
+    )
   }
 
   async start(): Promise<Browser> {
@@ -104,6 +113,7 @@ export class App {
       this.changed()
     }
     this.updater.start()
+    this.screenTimeTracker.start()
     return browser
   }
 
@@ -111,6 +121,8 @@ export class App {
     flushRestorableState()
     this.store.saveNow(this.state)
     this.history.close()
+    this.screenTimeTracker.stop()
+    this.screenTime.close()
   }
 
   // ── Fenêtres ────────────────────────────────────────────────────────────
@@ -263,6 +275,12 @@ export class App {
         if (win && !win.isDestroyed() && reference) win.webContents.send('ui:state', reference.uiState())
       }
     })
+  }
+
+  /** Bloque ou débloque les pages selon les limites de temps d'écran, dans toutes les fenêtres. */
+  checkScreenTime(): void {
+    for (const browser of this.windows) browser.syncBlocks()
+    for (const little of this.littles) little.syncBlock()
   }
 
   private mainWindowIfAny(): Browser | undefined {

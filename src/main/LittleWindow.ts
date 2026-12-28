@@ -4,7 +4,9 @@ import type { LittleAction, LittleState } from '../shared/ipc'
 import { getSpace, type Id } from '../shared/model'
 import type { App } from './App'
 import { loadUi } from './floating'
+import { holdPage } from './pageHold'
 import type { ProfileContext } from './profiles'
+import type { TrackedPage } from './screenTimeTracker'
 
 /** À garder en phase avec `.little-bar` et `.little-page` (styles.css). */
 const BAR_HEIGHT = 48
@@ -134,12 +136,38 @@ export class LittleWindow {
       canGoForward: wc.navigationHistory.canGoForward(),
       space: { name, icon, theme },
       canChooseSpace: this.app.state.spaces.length > 1,
+      block: this.app.screenTime.blockFor(wc.getURL() || this.url),
     }
   }
 
   broadcast(): void {
     const state = this.state()
-    if (state && !this.win.isDestroyed()) this.win.webContents.send('ui:little', state)
+    if (!state || this.win.isDestroyed()) return
+    this.hold(!!state.block)
+    this.win.webContents.send('ui:little', state)
+  }
+
+  // ── Temps d'écran ───────────────────────────────────────────────────────
+
+  trackedPages(): TrackedPage[] {
+    const wc = this.view?.webContents
+    if (!wc || wc.isDestroyed() || this.win.isDestroyed()) return []
+    return [{ wc, shown: this.win.isVisible() && !this.win.isMinimized(), focused: this.win.isFocused(), favicon: this.favicon }]
+  }
+
+  /** Après un relevé ou un changement de limite. */
+  syncBlock(): void {
+    const wc = this.view?.webContents
+    if (!wc || wc.isDestroyed() || this.win.isDestroyed()) return
+    if (this.hold(!!this.app.screenTime.blockFor(wc.getURL() || this.url))) this.broadcast()
+  }
+
+  /** Masque la page (l'interface affiche l'écran de blocage à sa place) ou la rend. */
+  private hold(blocked: boolean): boolean {
+    if (!this.view || !holdPage(this.view, blocked)) return false
+    // Le clavier suit ce qui est affiché, sans ramener la fenêtre devant une autre app.
+    if (this.win.isFocused()) (blocked ? this.win.webContents : this.view.webContents).focus()
+    return true
   }
 
   private copy(): void {
@@ -201,6 +229,12 @@ export class LittleWindow {
       case 'little.copy':
         this.copy()
         break
+      case 'little.extend': {
+        const block = this.state()?.block
+        if (block) this.app.screenTime.extend(block.host)
+        this.app.checkScreenTime()
+        break
+      }
       case 'little.spaces':
         this.chooseSpace(action.x, action.y)
         break

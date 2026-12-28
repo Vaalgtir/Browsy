@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { ExtensionInfo, OverlayState } from '../../shared/ipc'
 import type { Rect } from '../../shared/layout'
+import { formatDuration, type SiteUsage } from '../../shared/screenTime'
 import { useExtensionActions } from './extensionActions'
-import { IconClose, IconCode, IconInspect, IconLink, IconLock, IconMore, IconPlus, IconSearch, IconShield, IconWarning } from './icons'
+import { IconClose, IconCode, IconHourglass, IconInspect, IconLink, IconLock, IconMore, IconPlus, IconSearch, IconShield, IconWarning } from './icons'
 import { applyTheme } from './theme'
 import { browsy } from './useBrowser'
 
@@ -63,6 +64,19 @@ export function SiteControls({ overlay }: { overlay: Extract<OverlayState, { kin
             onClick={() => dispatch({ type: 'devMode.toggle', host: site.host })}
           />
         )}
+        {site.screenTime && (
+          <div className="setting-row">
+            <button className="setting-main" aria-haspopup="menu" title="Limiter le temps passé sur ce site" onClick={() => dispatch({ type: 'screenTime.limitMenu', tabId: site.tabId })}>
+              <span className={site.screenTime.limit ? 'setting-icon on' : 'setting-icon'}>
+                <IconHourglass />
+              </span>
+              <span className="setting-text">
+                <span className="setting-title">Temps d’écran</span>
+                <span className="setting-state">{usageLabel(site.screenTime)}</span>
+              </span>
+            </button>
+          </div>
+        )}
         {site.permissions.map((p) => (
           <SettingRow
             key={p.key}
@@ -92,6 +106,8 @@ export function SiteControls({ overlay }: { overlay: Extract<OverlayState, { kin
     </div>
   )
 }
+
+const usageLabel = ({ usedMs, limit }: SiteUsage) => (limit ? `${formatDuration(usedMs)} sur ${formatDuration(limit.allowedMs)}` : `${formatDuration(usedMs)} aujourd’hui`)
 
 /** Ligne de réglage façon Arc : pastille ronde (pleine si actif), titre, état ; un clic bascule. */
 function SettingRow({ icon, title, state, on, onClick, onReset }: { icon: ReactNode; title: string; state: string; on: boolean; onClick(): void; onReset?(): void }) {

@@ -6,6 +6,11 @@ Les **changements cassants** (rubrique « ⚠️ Changements cassants ») demand
 
 ## [Non publié]
 
+### Ajouts
+
+- Temps d'écran : Browsy mesure le temps passé sur chaque site, en séparant l'usage actif (clavier, souris ou vidéo regardée) du temps inactif. Réglages › Temps d'écran affiche le bilan par semaine ou par jour et les sites les plus utilisés. Les relevés restent sur le Mac, 1 an par défaut (durée réglable), et la navigation privée n'est pas suivie.
+- Limites par site : le menu des contrôles du site fixe une durée par jour pour un domaine. Une fois le temps écoulé, la page est bloquée jusqu'à minuit, avec un bouton pour ajouter 15 minutes.
+
 ### Corrections
 
 - Position : les sites autorisés à connaître la position la reçoivent enfin. Browsy n'en demandait jamais l'accord à macOS, et ces sites attendaient sans réponse (jusqu'à 30 secondes de chargement sur certains). macOS affiche sa demande la première fois ; en cas de refus, le site en est informé tout de suite.
