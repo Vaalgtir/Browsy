@@ -48,3 +48,20 @@ export function checkPermission(
   if (matching.some(([, decision]) => decision === 'allow')) return true
   return ASKED_ON_USE.has(permission)
 }
+
+/** Autorisation macOS de localisation (module natif native/location). */
+export interface NativeLocation {
+  status(): 'allowed' | 'denied' | 'undetermined'
+  request(): void
+}
+
+/**
+ * Le site a l'accord de l'utilisateur : Browsy a-t-il celui de macOS ? Jamais demandé, on affiche la
+ * demande du système et Chromium démarre dès la réponse. Refusé, on refuse aussi au site : il reçoit
+ * une erreur tout de suite au lieu d'attendre une position qui ne viendra pas.
+ */
+export function ensureSystemLocation(native: NativeLocation | null): boolean {
+  const status = native?.status()
+  if (status === 'undetermined') native?.request()
+  return status !== 'denied'
+}

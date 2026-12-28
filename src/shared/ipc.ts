@@ -1,6 +1,7 @@
 import type { ChangelogEntry } from './changelog'
 import type { Layout, Rect } from './layout'
 import type { Id, LiveTab, PersistedState, Settings, SpaceTheme, TabLocation } from './model'
+import type { ScreenTimeWeek, SiteBlock, SiteUsage } from './screenTime'
 
 /** État envoyé à l'UI (sidebar, sidebar flottante, overlay). Propre à chaque fenêtre. */
 export interface UiState {
@@ -24,6 +25,10 @@ export interface UiState {
   /** Partition de session du profil actif (pour les boutons d'extensions). */
   partition: string
   update: UpdateState
+  /** Onglets affichés dont le site a atteint sa limite de temps d'écran, et leur place dans la fenêtre. */
+  blocked: { tabId: Id; block: SiteBlock; rect: Rect }[]
+  /** Même chose pour la page ouverte dans Peek. */
+  peekBlock: SiteBlock | null
 }
 
 /**
@@ -139,6 +144,13 @@ export type BrowserAction =
   | { type: 'update.dismiss' }
   /** Réglages › À propos (nouveautés). */
   | { type: 'update.notes' }
+  /** Limite de temps d'écran d'un domaine, en minutes par jour (null : la retirer). */
+  | { type: 'screenTime.setLimit'; host: string; minutes: number | null }
+  /** Limite atteinte : 15 minutes de plus aujourd'hui. */
+  | { type: 'screenTime.extend'; host: string }
+  /** Durée de conservation des relevés, en jours (0 : sans limite). */
+  | { type: 'screenTime.setRetention'; days: number }
+  | { type: 'screenTime.clear' }
   /** Hauteur du contenu de la pop-up de mise à jour, pour que sa vue l'épouse. */
   | { type: 'update.fit'; height: number }
 
@@ -181,6 +193,8 @@ export interface SiteInfo {
   zoom: number
   devMode: boolean
   permissions: SitePermission[]
+  /** Temps passé aujourd'hui (null : page interne ou navigation privée). */
+  screenTime: SiteUsage | null
 }
 
 /** Image d'une page affichée derrière Peek, et sa place dans la fenêtre. */
@@ -249,6 +263,8 @@ export type OverlayAction =
   | { type: 'permission.answer'; requestId: number; decision: PermissionDecision; remember: boolean }
   /** Menu « … » des contrôles du site : effacer les données, réglages de Browsy. */
   | { type: 'site.moreMenu'; tabId: Id }
+  /** Menu des limites de temps d'écran du site. */
+  | { type: 'screenTime.limitMenu'; tabId: Id }
   | { type: 'peek.expand' }
   | { type: 'peek.close' }
   /** Clic sur un onglet du sélecteur ⌃Tab. */
@@ -305,9 +321,11 @@ export interface LittleState {
   space: { name: string; icon: string; theme: SpaceTheme }
   /** Plusieurs Spaces : on peut en choisir un autre. */
   canChooseSpace: boolean
+  /** Limite de temps d'écran atteinte pour ce site. */
+  block: SiteBlock | null
 }
 
-export type LittleAction = { type: 'little.expand' } | { type: 'little.back' } | { type: 'little.forward' } | { type: 'little.reload' } | { type: 'little.copy' } | { type: 'little.spaces'; x: number; y: number }
+export type LittleAction = { type: 'little.expand' } | { type: 'little.back' } | { type: 'little.forward' } | { type: 'little.reload' } | { type: 'little.copy' } | { type: 'little.extend' } | { type: 'little.spaces'; x: number; y: number }
 
 // ── Import depuis un autre navigateur ──────────────────────────────────────
 
@@ -351,6 +369,8 @@ export interface UiApi {
   onFly(listener: (flight: DownloadFlight) => void): () => void
   searchHistory(query: string): Promise<HistoryItem[]>
   commands(): Promise<CommandInfo[]>
+  /** Temps d'écran de la semaine qui commence ce lundi (« 2026-12-28 »), et de la précédente. */
+  screenTime(weekStart: string): Promise<ScreenTimeWeek>
   getLittle(): Promise<LittleState | null>
   onLittle(listener: (state: LittleState) => void): () => void
   importSources(): Promise<ImportSource[]>

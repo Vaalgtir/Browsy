@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { checkPermission, isUnscopedExternal, permissionKey } from '../src/main/permissionCheck'
+import { describe, expect, it, vi } from 'vitest'
+import { checkPermission, ensureSystemLocation, isUnscopedExternal, permissionKey } from '../src/main/permissionCheck'
 
 const site = 'https://meet.example.com'
 
@@ -45,5 +45,31 @@ describe('permissionKey', () => {
   it('garde le format des autres permissions', () => {
     expect(permissionKey(site, 'media', { mediaTypes: ['video', 'audio'] })).toBe(`${site}|media:audio+video`)
     expect(permissionKey(site, 'notifications', {})).toBe(`${site}|notifications`)
+  })
+})
+
+describe('ensureSystemLocation', () => {
+  const native = (status: 'allowed' | 'denied' | 'undetermined') => ({ status: () => status, request: vi.fn() })
+
+  it('demande l’accord de macOS la première fois, sans refuser au site', () => {
+    const location = native('undetermined')
+    expect(ensureSystemLocation(location)).toBe(true)
+    expect(location.request).toHaveBeenCalledOnce()
+  })
+
+  it('refuse au site quand macOS refuse, sans redemander', () => {
+    const location = native('denied')
+    expect(ensureSystemLocation(location)).toBe(false)
+    expect(location.request).not.toHaveBeenCalled()
+  })
+
+  it('ne redemande pas un accord déjà donné', () => {
+    const location = native('allowed')
+    expect(ensureSystemLocation(location)).toBe(true)
+    expect(location.request).not.toHaveBeenCalled()
+  })
+
+  it('laisse passer sans module natif', () => {
+    expect(ensureSystemLocation(null)).toBe(true)
   })
 })

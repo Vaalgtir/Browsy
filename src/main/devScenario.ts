@@ -5,7 +5,7 @@ import type { Browser } from './Browser'
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,toast-qr,floating,fullscreen,fullscreen-sidebar,sidebar-icons),
+ * Dev : scénarios de captures automatisées (BROWSY_SCENARIO=site-controls,toast,toast-qr,floating,fullscreen,fullscreen-sidebar,sidebar-icons,screen-time),
  * pour vérifier le rendu sans permission d'enregistrement d'écran.
  */
 export async function runScenarios(app: App, browser: Browser, names: string[], prefix: string): Promise<void> {
@@ -388,6 +388,8 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       await delay(1500)
       check('page plantée relancée', !wc.isCrashed() && (await wc.executeJavaScript('document.body.innerText.length')) > 0)
       server.close()
+    } else if (name === 'screen-time') {
+      await screenTimeScenario(app, browser, shot)
     } else if (name === 'peek') {
       const id = browser.activeTabId
       if (id) await browser.openPeek('https://example.com/', id)
@@ -404,4 +406,98 @@ export async function runScenarios(app: App, browser: Browser, names: string[], 
       await browser.dispatch({ type: 'peek.close' })
     }
   }
+}
+
+/** Temps d'écran : temps injecté, blocage dans chaque type de fenêtre, rallonge, puis captures. Modifie les limites : profil jetable. */
+async function screenTimeScenario(app: App, browser: Browser, shot: (wc: Electron.WebContents, name: string) => Promise<void>): Promise<void> {
+  if (!process.env.BROWSY_USER_DATA) return console.log('[scenario] screen-time : profil jetable requis (BROWSY_USER_DATA)')
+  const { createServer } = await import('node:http')
+  // Vidéo produite par la page elle-même : une vraie lecture, sans fichier ni réseau.
+  const page = `<title>Vidéo</title><video muted style="width:640px;height:360px"></video><canvas width="640" height="360" hidden></canvas><script>
+    const c = document.querySelector('canvas'), x = c.getContext('2d'), v = document.querySelector('video')
+    setInterval(() => { x.fillStyle = 'hsl(' + (Date.now() / 20 % 360) + ' 60% 50%)'; x.fillRect(0, 0, 640, 360) }, 40)
+    v.srcObject = c.captureStream(25); v.play()</script>`
+  const server = createServer((_req, res) => res.setHeader('content-type', 'text/html; charset=utf-8').end(page))
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()))
+  const { port } = server.address() as { port: number }
+  const [site, other] = [`http://video.localhost:${port}/`, `http://127.0.0.1:${port}/`]
+  const { screenTime } = app
+  const check = (label: string, ok: boolean, detail = '') => console.log(`[scenario] screen-time ${label} : ${ok ? 'OK' : 'ÉCHEC'} ${detail}`)
+  const visible = (id: string) => !!browser.viewOf(id)?.getVisible()
+  const paused = (wc?: Electron.WebContents) => wc?.executeJavaScript("document.querySelector('video').paused")
+  const exhaust = () => {
+    screenTime.setLimit('video.localhost', 1)
+    screenTime.record('video.localhost', 'active', 60_000)
+    app.checkScreenTime()
+  }
+
+  const id = await browser.newTab(site)
+  await delay(1500)
+  const before = screenTime.usageFor(site)?.usedMs ?? 0
+  await delay(11_000)
+  const counted = (screenTime.usageFor(site)?.usedMs ?? 0) - before
+  check('vidéo visible comptée sans focus', counted >= 5000 && counted <= 15_000, `(${counted} ms)`)
+
+  exhaust()
+  await delay(600)
+  check('page masquée', !visible(id) && browser.uiState().blocked.length === 1)
+  check('vidéo en pause', (await paused(browser.viewOf(id)?.webContents)) === true)
+  await browser.viewOf(id)?.webContents.executeJavaScript("document.querySelector('video').play().catch(() => {})", true)
+  await delay(600)
+  check('vidéo relancée, remise en pause', (await paused(browser.viewOf(id)?.webContents)) === true)
+  await shot(browser.win.webContents, 'screen-time-bloque')
+
+  const free = await browser.newTab(other)
+  await delay(1200)
+  check('autre site libre', visible(free) && !browser.uiState().blocked.length)
+  await browser.selectTab(id)
+  check('retour sur le site bloqué', !visible(id))
+  await browser.dispatch({ type: 'split.create', ids: [id, free] })
+  await delay(600)
+  check('Split View : un seul panneau bloqué', !visible(id) && visible(free) && browser.uiState().blocked.length === 1)
+  await shot(browser.win.webContents, 'screen-time-split')
+
+  await browser.openPeek(site, free)
+  await delay(1500)
+  check('Peek bloqué', !!browser.uiState().peekBlock && !browser.devPeek()?.view.getVisible())
+  await shot(browser.overlayWebContents, 'screen-time-peek')
+  await browser.dispatch({ type: 'peek.close' })
+
+  const little = app.openLittle(site)
+  await delay(2500)
+  check('mini-fenêtre bloquée', !!little.state()?.block)
+  await shot(little.win.webContents, 'screen-time-mini')
+
+  await browser.win.webContents.executeJavaScript("document.querySelector('.limit-extend').click()")
+  await delay(600)
+  const usage = screenTime.usageFor(site)
+  check('+ 15 min', visible(id) && !little.state()?.block && Math.round(((usage?.limit?.allowedMs ?? 0) - (usage?.usedMs ?? 0)) / 60_000) === 15)
+  little.win.close()
+
+  await browser.selectTab(id)
+  await browser.openSiteControls({ x: 200, y: 50, width: 28, height: 28 })
+  await delay(700)
+  await shot(browser.overlayWebContents, 'screen-time-menu')
+  await browser.dispatch({ type: 'overlay.close' })
+  server.close()
+  app.openSettings('screen-time')
+  await delay(2500)
+  const { BrowserWindow } = await import('electron')
+  const settings = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=settings'))
+  if (!settings) return
+  await shot(settings.webContents, 'screen-time-reglages')
+  // Semaine précédente, souris sur le troisième jour : infobulle.
+  await settings.webContents.executeJavaScript("document.querySelector('.st-period button').click()")
+  await delay(500)
+  const column = await settings.webContents.executeJavaScript("(() => { const r = document.querySelectorAll('.st-column')[2].getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.bottom - 20) } })()")
+  settings.webContents.sendInputEvent({ type: 'mouseMove', ...column })
+  await delay(400)
+  check('infobulle au survol', await settings.webContents.executeJavaScript("!!document.querySelector('.st-tooltip')"))
+  await shot(settings.webContents, 'screen-time-infobulle')
+  await settings.webContents.executeJavaScript("[...document.querySelectorAll('.st-toolbar .segment')].at(-1).click()")
+  await delay(500)
+  await shot(settings.webContents, 'screen-time-jour')
+  await settings.webContents.executeJavaScript("document.querySelector('.settings-main').scrollTo(0, 1e5)")
+  await delay(300)
+  await shot(settings.webContents, 'screen-time-limites')
 }

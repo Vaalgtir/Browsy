@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { UiState } from '../../shared/ipc'
 import { DEV_BAR_HEIGHT } from '../../shared/layout'
+import { LimitScreen } from './LimitScreen'
 import { IconCode, IconLock, IconReload, IconWarning } from './icons'
 import { browsy } from './useBrowser'
 
@@ -29,6 +30,14 @@ export function Backdrop({ state }: { state: UiState }) {
           </span>
         </div>
       )}
+      {state.blocked.map(({ tabId, block, rect }) => (
+        <LimitScreen
+          key={tabId}
+          block={block}
+          style={{ left: rect.x - card.x, top: rect.y - card.y, width: rect.width, height: rect.height, borderRadius: radius }}
+          onExtend={() => browsy().dispatch({ type: 'screenTime.extend', host: block.host })}
+        />
+      ))}
     </div>
   )
 }

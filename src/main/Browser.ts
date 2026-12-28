@@ -39,6 +39,7 @@ import {
   type TabLocation,
   type TabRecord,
 } from '../shared/model'
+import { LIMIT_PRESETS, formatDuration, type SiteBlock } from '../shared/screenTime'
 import { SEARCH_ENGINES, hostOf, isDevModeUrl, resolveInput } from '../shared/search'
 import type { App } from './App'
 import { installArcExtensions } from './arcExtensions'
@@ -47,8 +48,10 @@ import { COMMANDS } from './commands'
 import { Bubble, FloatingSidebar, FLOATING_MARGIN, loadUi } from './floating'
 import { answerDialog, openDialog } from './dialogs'
 import { Overlay } from './Overlay'
+import { holdPage } from './pageHold'
 import { permissionsFor, setPermission, type PermissionAnswer, type PermissionPrompt } from './permissions'
 import { extensionsPathOf, partitionOf, type ProfileContext } from './profiles'
+import type { TrackedPage } from './screenTimeTracker'
 import { TabViews } from './TabViews'
 import { adoptRestorableWindow } from './windowRestoration'
 
@@ -145,7 +148,10 @@ export class Browser {
   private readonly mediaTabs = new Set<Id>()
   /** Onglets passés en Picture-in-Picture automatique. */
   private readonly pipTabs = new Set<Id>()
-  private peek: { view: WebContentsView; profile: ProfileContext; fromId: Id; backdrop?: PeekBackdrop[] } | null = null
+  private peek: { view: WebContentsView; profile: ProfileContext; fromId: Id; url: string; backdrop?: PeekBackdrop[] } | null = null
+  /** Pages dont le site a atteint sa limite de temps d'écran : masquées, l'interface affiche l'écran de blocage. */
+  private blocks = new Map<Id, SiteBlock>()
+  private peekBlock: SiteBlock | null = null
   /** Demandes d'autorisation en attente de réponse, affichées une à une quand leur onglet est actif. */
   private permissionRequests: { id: number; tabId: Id; prompt: PermissionPrompt; resolve: (answer: PermissionAnswer) => void }[] = []
   private permissionRequestId = 0
@@ -246,7 +252,11 @@ export class Browser {
 
     this.win.on('enter-full-screen', () => this.updateChrome())
     this.win.on('leave-full-screen', () => this.updateChrome())
-    this.win.on('resize', () => this.layoutPeek())
+    this.win.on('resize', () => {
+      this.layoutPeek()
+      // L'écran de blocage, dessiné par l'interface, suit les bornes de la page.
+      if (this.blocks.size || this.peekBlock) this.broadcast()
+    })
     this.win.on('blur', () => {
       this.sidebarClicked = false
       this.endTabCycle(false)
@@ -402,6 +412,12 @@ export class Browser {
       downloads: this.app.downloads.list(),
       partition: this.privateProfile ? this.privateProfile.id : partitionOf(this.space.profileId),
       update: this.app.updater.state,
+      blocked: shown.flatMap((tabId) => {
+        const block = this.blocks.get(tabId)
+        const view = this.views.get(tabId)
+        return block && view ? [{ tabId, block, rect: view.getBounds() }] : []
+      }),
+      peekBlock: this.peekBlock,
     }
   }
 
@@ -417,8 +433,90 @@ export class Browser {
   private restoreContentFocus(): void {
     if (this.sidebarClicked || this.win.isDestroyed() || !this.win.isFocused()) return
     const target = focusTargetOf(this.overlay.current.kind, this.overlayFocused)
-    const wc = target === 'overlay' ? this.overlay.view.webContents : target === 'peek' ? this.peek?.view.webContents : this.activeWebContents()
+    const wc = target === 'overlay' ? this.overlay.view.webContents : target === 'peek' && !this.peekBlock ? this.peek?.view.webContents : null
+    if (target === 'page') this.focusPage()
+    else if (wc && !wc.isDestroyed()) wc.focus()
+    else if (this.peekBlock) this.overlay.view.webContents.focus()
+  }
+
+  /** Rend le clavier à la page affichée ; masquée par une limite de temps d'écran, à l'interface qui la remplace. */
+  private focusPage(): void {
+    const id = this.activeTabId
+    const wc = id && this.blocks.has(id) ? this.win.webContents : this.activeWebContents()
     if (wc && !wc.isDestroyed()) wc.focus()
+  }
+
+  // ── Temps d'écran ───────────────────────────────────────────────────────
+
+  /** Pages à relever. Peek remplace celles qu'il recouvre ; une fenêtre privée n'est jamais suivie. */
+  trackedPages(): TrackedPage[] {
+    if (this.isPrivate || this.win.isDestroyed()) return []
+    const visible = this.win.isVisible() && !this.win.isMinimized()
+    const focused = this.win.isFocused()
+    const pages: TrackedPage[] = []
+    for (const id of this.views.ids()) {
+      const wc = this.views.get(id)?.webContents
+      if (!wc || wc.isDestroyed()) continue
+      const shown = visible && !this.peek && this.views.shown.includes(id)
+      // Onglet caché : seulement s'il peut être en Picture-in-Picture.
+      if (!shown && !this.pipTabs.has(id) && !wc.isCurrentlyAudible()) continue
+      pages.push({ wc, shown, focused: shown && focused && id === this.activeTabId, favicon: this.state.tabs[id]?.favicon })
+    }
+    if (this.peek && !this.peek.view.webContents.isDestroyed()) pages.push({ wc: this.peek.view.webContents, shown: visible, focused })
+    return pages
+  }
+
+  /** Masque les pages dont le site a atteint sa limite et rend les autres, y compris en arrière-plan (leur son se coupe). */
+  syncBlocks(): void {
+    if (this.isPrivate || this.win.isDestroyed()) return
+    const { screenTime } = this.app
+    let changed = false
+    let activeChanged = false
+    const blocks = new Map<Id, SiteBlock>()
+    for (const id of this.views.ids()) {
+      const view = this.views.get(id)
+      if (!view || view.webContents.isDestroyed()) continue
+      const block = screenTime.blockFor(view.webContents.getURL() || this.state.tabs[id]?.url || '')
+      if (block) blocks.set(id, block)
+      if (!holdPage(view, !!block)) continue
+      changed = true
+      if (id === this.activeTabId) activeChanged = true
+    }
+    this.blocks = blocks
+    const peek = this.peek && !this.peek.view.webContents.isDestroyed() ? this.peek : null
+    this.peekBlock = peek && screenTime.blockFor(peek.view.webContents.getURL() || peek.url)
+    const peekChanged = !!peek && holdPage(peek.view, !!this.peekBlock)
+    if (!changed && !peekChanged) return
+    this.broadcast()
+    // Le clavier suit ce qui est affiché, sans ramener la fenêtre devant une autre app.
+    if (!this.win.isFocused()) return
+    if (peekChanged && peek) (this.peekBlock ? this.overlay.view.webContents : peek.view.webContents).focus()
+    else if (activeChanged && this.overlay.current.kind === 'hidden') {
+      this.sidebarClicked = false
+      this.focusPage()
+    }
+  }
+
+  /** Limites du jour proposées pour le site affiché. */
+  private limitMenu(url: string): void {
+    const usage = this.app.screenTime.usageFor(url)
+    if (!usage) return
+    const host = usage.limit?.host ?? hostOf(url)
+    const current = usage.limit?.minutes ?? null
+    const custom = current !== null && !LIMIT_PRESETS.includes(current) ? [current] : []
+    const choice = (label: string, minutes: number | null): Electron.MenuItemConstructorOptions => ({
+      label,
+      type: 'radio',
+      checked: current === minutes,
+      click: () => void this.dispatch({ type: 'screenTime.setLimit', host, minutes }),
+    })
+    Menu.buildFromTemplate([
+      { label: `Limite par jour pour ${host}`, enabled: false },
+      choice('Aucune limite', null),
+      ...[...LIMIT_PRESETS, ...custom].sort((a, b) => a - b).map((minutes) => choice(formatDuration(minutes * 60_000), minutes)),
+      { type: 'separator' },
+      { label: 'Autre durée…', click: () => this.app.openSettings('screen-time') },
+    ]).popup({ window: this.win })
   }
 
   private uiContents(): WebContents[] {
@@ -484,7 +582,7 @@ export class Browser {
         const current = this.overlay.current
         if (current.kind === 'dialog' && current.dialog.id === id) {
           this.overlay.set({ kind: 'hidden' })
-          this.activeWebContents()?.focus()
+          this.focusPage()
         }
       },
     )
@@ -527,7 +625,7 @@ export class Browser {
     const current = this.overlay.current
     if (current.kind === 'permission' && current.requestId === id) {
       this.overlay.set({ kind: 'hidden' })
-      this.activeWebContents()?.focus()
+      this.focusPage()
     }
   }
 
@@ -691,7 +789,10 @@ export class Browser {
       this.views.ensure(memberId, startUrlOf(member), profile)
     }
     if (this.overlay.current.kind === 'find') this.closeOverlay()
+    // Avant l'affichage : une page au temps écoulé ne doit pas apparaître, même un instant.
+    this.syncBlocks()
     this.showTabs(tabs, split?.sizes, id)
+    if (this.blocks.has(id)) this.focusPage()
     this.updateChrome()
     this.changed()
     this.showPermissionRequest()
@@ -782,6 +883,7 @@ export class Browser {
       if (!this.isPrivate) this.app.history.updateTitle(tab.url, patch.title)
     }
     if (patch.favicon) tab.favicon = patch.favicon
+    if (patch.url) this.syncBlocks()
     if (patch.url && id === this.activeTabId) this.updateChrome()
     this.changed()
   }
@@ -852,7 +954,7 @@ export class Browser {
     if (target && this.state.tabs[target] && target !== this.activeTabId) void this.selectTab(target)
     if (this.overlay.current.kind === 'tab-switcher') {
       this.overlay.set({ kind: 'hidden' })
-      this.activeWebContents()?.focus()
+      this.focusPage()
     }
   }
 
@@ -927,7 +1029,7 @@ export class Browser {
     const view = new WebContentsView({ webPreferences: { session: profile.session, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     view.setBorderRadius(12)
     view.setBackgroundColor('#ffffff')
-    this.peek = { view, profile, fromId }
+    this.peek = { view, profile, fromId, url }
     const update = () => {
       if (this.peek?.view !== view || view.webContents.isDestroyed()) return
       this.overlay.update({ kind: 'peek', url: view.webContents.getURL() || url, title: view.webContents.getTitle(), loading: view.webContents.isLoading(), backdrop: this.peek.backdrop })
@@ -935,7 +1037,10 @@ export class Browser {
     view.webContents.on('page-title-updated', update)
     view.webContents.on('did-start-loading', update)
     view.webContents.on('did-stop-loading', update)
-    view.webContents.on('did-navigate', update)
+    view.webContents.on('did-navigate', () => {
+      update()
+      this.syncBlocks()
+    })
     view.webContents.setWindowOpenHandler(({ url: target }) => {
       void this.newTab(target)
       return { action: 'deny' }
@@ -947,7 +1052,8 @@ export class Browser {
     this.win.contentView.addChildView(view)
     this.layoutPeek()
     view.webContents.loadURL(url)
-    view.webContents.focus()
+    this.syncBlocks()
+    if (!this.peekBlock) view.webContents.focus()
     void backdrop.then((images) => {
       if (this.peek?.view !== view || !images.length) return
       this.peek.backdrop = images
@@ -982,6 +1088,7 @@ export class Browser {
     const peek = this.peek
     if (!peek) return
     this.peek = null
+    this.peekBlock = null
     this.win.contentView.removeChildView(peek.view)
     if (!peek.view.webContents.isDestroyed()) peek.view.webContents.close()
     if (hideOverlay && this.overlay.current.kind === 'peek') this.overlay.set({ kind: 'hidden' })
@@ -992,6 +1099,7 @@ export class Browser {
     const peek = this.peek
     if (!peek) return
     this.peek = null
+    this.peekBlock = null
     this.win.contentView.removeChildView(peek.view)
     this.overlay.set({ kind: 'hidden' })
     await this.adoptPage(peek.view, peek.profile)
@@ -1105,7 +1213,7 @@ export class Browser {
     if (current.kind === 'find') this.views.get(current.tabId)?.webContents.stopFindInPage('clearSelection')
     if (current.kind === 'peek') this.closePeek()
     else this.overlay.set({ kind: 'hidden' })
-    this.activeWebContents()?.focus()
+    this.focusPage()
   }
 
   /** ⌘W : ferme ce qui recouvre la page (Command bar, Peek, menu…) plutôt que l'onglet. Faux s'il n'y avait rien à fermer. */
@@ -1151,6 +1259,7 @@ export class Browser {
       zoom: wc?.getZoomFactor() ?? 1,
       devMode: isDevModeUrl(url, this.state.settings.devModeHosts),
       permissions: origin ? permissionsFor(origin) : [],
+      screenTime: this.isPrivate ? null : this.app.screenTime.usageFor(url),
     }
   }
 
@@ -1626,6 +1735,48 @@ export class Browser {
         wc.reload()
         break
       }
+      case 'screenTime.limitMenu': {
+        const site = await this.siteInfo(action.tabId)
+        if (site) this.limitMenu(site.url)
+        break
+      }
+      case 'screenTime.setLimit':
+        this.app.screenTime.setLimit(action.host, action.minutes)
+        this.app.checkScreenTime()
+        if (this.overlay.current.kind === 'site-controls') void this.openSiteControls()
+        break
+      case 'screenTime.extend':
+        this.app.screenTime.extend(action.host)
+        this.app.checkScreenTime()
+        break
+      case 'screenTime.setRetention': {
+        const { screenTime } = this.app
+        if (screenTime.wouldPurge(action.days)) {
+          const response = await this.app.showDialog({
+            icon: 'warning',
+            title: 'Raccourcir la durée de conservation ?',
+            detail: 'Les relevés de temps d’écran plus anciens seront effacés.',
+            buttons: [{ label: 'Annuler' }, { label: 'Effacer', kind: 'danger' }],
+            cancelIndex: 0,
+          })
+          if (response !== 1) break
+        }
+        screenTime.setRetention(action.days)
+        break
+      }
+      case 'screenTime.clear': {
+        const response = await this.app.showDialog({
+          icon: 'warning',
+          title: 'Effacer tout le temps d’écran ?',
+          detail: 'Les relevés de tous les sites seront effacés, aujourd’hui compris. Les limites restent en place.',
+          buttons: [{ label: 'Annuler' }, { label: 'Effacer', kind: 'danger' }],
+          cancelIndex: 0,
+        })
+        if (response !== 1) break
+        this.app.screenTime.clear()
+        this.app.checkScreenTime()
+        break
+      }
       case 'peek.expand':
         await this.expandPeek()
         break
@@ -1637,6 +1788,7 @@ export class Browser {
       case 'little.forward':
       case 'little.reload':
       case 'little.copy':
+      case 'little.extend':
       case 'little.spaces':
         break
     }

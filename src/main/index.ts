@@ -88,6 +88,7 @@ function registerIpc(): void {
   ipcMain.handle('ui:suggest', (e, query: string) => windowOf(e.sender)?.suggest(query) ?? [])
   ipcMain.handle('ui:history', (e, query: string) => (windowOf(e.sender) ?? browsy?.mainWindow())?.searchHistory(query) ?? [])
   ipcMain.handle('ui:commands', () => browsy?.commands() ?? [])
+  ipcMain.handle('ui:screen-time', (_e, weekStart: string) => browsy?.screenTime.week(weekStart))
   ipcMain.handle('ui:import-sources', () => browsy?.importSources() ?? [])
   ipcMain.handle('ui:import-preview', (_e, source: ImportSourceId) => browsy?.importPreview(source))
   ipcMain.handle('ui:import-run', (_e, source: ImportSourceId, options: ImportOptions) => browsy?.runImport(source, options))

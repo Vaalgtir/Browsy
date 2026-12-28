@@ -1,5 +1,5 @@
-import { join } from 'node:path'
-import { app, type BrowserWindow } from 'electron'
+import type { BrowserWindow } from 'electron'
+import { loadNativeModule } from './nativeModule'
 
 interface NativeRestoration {
   adopt(handle: Buffer, identifier: string): boolean
@@ -7,27 +7,9 @@ interface NativeRestoration {
   flush(): void
 }
 
-const MODULE = 'window_restoration.node'
-
-/**
- * Module natif (native/window-restoration, `npm run build:native`). Absent ou hors macOS :
- * pas de restauration native, la fenêtre s'ouvre comme avant.
- */
-function load(): NativeRestoration | null {
-  if (process.platform !== 'darwin') return null
-  const file = app.isPackaged ? join(process.resourcesPath, MODULE) : join(app.getAppPath(), 'native/window-restoration/build/Release', MODULE)
-  try {
-    const module = { exports: {} as NativeRestoration }
-    process.dlopen(module, file)
-    return module.exports
-  } catch (error) {
-    console.warn('[restauration] module natif indisponible (npm run build:native) :', error)
-    return null
-  }
-}
-
 // Chargé dès l'import : macOS demande les fenêtres à restaurer avant app.whenReady().
-const native = load()
+// Module absent : pas de restauration native, la fenêtre s'ouvre comme avant.
+const native = loadNativeModule<NativeRestoration>('window-restoration', 'window_restoration.node')
 
 /**
  * Restauration native macOS, comme Arc : la fenêtre est rendue dans son espace de bureau, plein

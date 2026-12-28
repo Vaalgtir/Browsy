@@ -7,15 +7,17 @@ import { AboutSection } from './AboutSection'
 import { WindowDialog } from './Dialog'
 import { ImportSection } from './ImportSection'
 import { ResetSection } from './ResetSection'
+import { ScreenTimeSection } from './ScreenTimeSection'
 import { browsy, useUiState } from './useBrowser'
 
-type Section = 'general' | 'profiles' | 'shortcuts' | 'links' | 'import' | 'advanced' | 'reset' | 'about'
+type Section = 'general' | 'profiles' | 'shortcuts' | 'links' | 'screen-time' | 'import' | 'advanced' | 'reset' | 'about'
 
 const SECTIONS: [Section, string][] = [
   ['general', 'Général'],
   ['profiles', 'Profils'],
   ['shortcuts', 'Raccourcis'],
   ['links', 'Liens'],
+  ['screen-time', 'Temps d’écran'],
   ['import', 'Importer'],
   ['advanced', 'Avancé'],
   ['reset', 'Réinitialiser'],
@@ -57,6 +59,7 @@ export function Settings() {
           {section === 'profiles' && <Profiles state={state} />}
           {section === 'shortcuts' && <Shortcuts state={state} />}
           {section === 'links' && <Links state={state} />}
+          {section === 'screen-time' && <ScreenTimeSection />}
           {section === 'import' && <ImportSection state={state} />}
           {section === 'advanced' && <Advanced state={state} />}
           {section === 'reset' && <ResetSection />}

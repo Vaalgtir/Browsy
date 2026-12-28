@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { LittleState } from '../../shared/ipc'
 import { IconBack, IconChevron, IconForward, IconReload } from './icons'
+import { LimitScreen } from './LimitScreen'
 import { Favicon } from './Sidebar'
 import { SpaceIcon } from './SpaceIcon'
 import { applyTheme } from './theme'
@@ -67,7 +68,7 @@ export function Little() {
           </div>
         )}
       </header>
-      <div className="little-page" />
+      <div className="little-page">{state?.block && <LimitScreen block={state.block} style={{ inset: 0, borderRadius: 10 }} onExtend={() => dispatch({ type: 'little.extend' })} />}</div>
     </>
   )
 }

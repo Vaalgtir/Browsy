@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import type { OverlayState } from '../../shared/ipc'
 import { peekBounds } from '../../shared/layout'
 import { IconClose, IconExpand } from './icons'
+import { LimitScreen } from './LimitScreen'
 import { browsy, displayHost, useUiState } from './useBrowser'
 
 /**
@@ -12,7 +14,16 @@ import { browsy, displayHost, useUiState } from './useBrowser'
 export function PeekFrame({ peek }: { peek: Extract<OverlayState, { kind: 'peek' }> }) {
   const state = useUiState()
   const dispatch = browsy().dispatch
+  const blocked = !!state?.peekBlock
+  // Page masquée par une limite de temps d'écran : c'est ce cadre qui reçoit Échap.
+  useEffect(() => {
+    if (!blocked) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && void browsy().dispatch({ type: 'peek.close' })
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [blocked])
   if (!state) return null
+  const { peekBlock } = state
   const { page, radius } = state.layout
   const panel = peekBounds(state.layout.card)
   const host = displayHost(peek.url)
@@ -31,6 +42,14 @@ export function PeekFrame({ peek }: { peek: Extract<OverlayState, { kind: 'peek'
         </div>
       ) : null}
       <div className="peek-shadow" style={{ left: panel.x, top: panel.y, width: panel.width, height: panel.height }} />
+      {peekBlock && (
+        <LimitScreen
+          block={peekBlock}
+          theme={state.persisted.spaces.find((space) => space.id === state.spaceId)?.theme}
+          style={{ left: panel.x, top: panel.y, width: panel.width, height: panel.height, borderRadius: 12 }}
+          onExtend={() => dispatch({ type: 'screenTime.extend', host: peekBlock.host })}
+        />
+      )}
       <div className="peek-actions" style={{ left: panel.x + panel.width + 12, top: panel.y + 4 }}>
         <button className="peek-button" onClick={() => dispatch({ type: 'peek.close' })} aria-label="Fermer" title="Fermer (Échap)">
           <IconClose />
